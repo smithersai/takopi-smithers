@@ -13,6 +13,16 @@ export interface ParsedArgs {
   positionals: string[];
 }
 
+const initTemplates = ['default', 'api-builder', 'refactor', 'feature', 'minimal'] as const;
+
+export function initOptions(flags: ParsedArgs['flags']) {
+  return {
+    force: flags.force as boolean,
+    worktree: flags.worktree as string | undefined,
+    template: initTemplates.find((name) => name === flags.template),
+  };
+}
+
 const _flagMap: Record<string, string> = {
   '-h': 'help',
   '-v': 'version',

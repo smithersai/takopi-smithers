@@ -1,5 +1,22 @@
 import { test, expect, describe } from 'bun:test';
-import { parseArgs } from './args';
+import { initOptions, parseArgs } from './args';
+
+describe('initOptions', () => {
+  test('forwards each documented workflow template', () => {
+    for (const template of ['default', 'api-builder', 'refactor', 'feature', 'minimal']) {
+      const { flags } = parseArgs(['init', '--template', template, '--force']);
+      expect(initOptions(flags)).toMatchObject({ template, force: true });
+    }
+  });
+
+  test('keeps the default when no known template is selected', () => {
+    for (const args of [[], ['--template'], ['--template', 'unknown']]) {
+      const { flags } = parseArgs(['init', '--worktree', 'topic', ...args]);
+      expect(initOptions(flags).template).toBeUndefined();
+      expect(initOptions(flags).worktree).toBe('topic');
+    }
+  });
+});
 
 describe('parseArgs', () => {
   test('parses command', () => {

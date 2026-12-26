@@ -331,18 +331,25 @@ When you run `takopi-smithers init`, you can choose from several workflow templa
    - Clean slate with just supervisor state and one task
    - Best for: Custom workflows, learning Smithers
 
-To specify a template:
+Choose one of these commands when creating the main workflow. Without
+`--template`, initialization selects the default workflow without prompting.
+An existing `.smithers/workflow.tsx` is preserved unless you pass `--force`.
 
 ```bash
-# Interactive prompt (default)
+# Default workflow
 bunx takopi-smithers init
 
-# Non-interactive with specific template
+# Choose a template
 bunx takopi-smithers init --template api-builder
 bunx takopi-smithers init --template refactor
 bunx takopi-smithers init --template feature
 bunx takopi-smithers init --template minimal
 ```
+
+The minimal workflow contains a single task named `my-task`. The API builder,
+refactoring and feature templates require the corresponding example files in
+`examples/workflows/` or `node_modules/takopi-smithers/examples/workflows/`.
+If the file is missing, initialization warns and uses the default workflow.
 
 All templates include:
 - ✅ Supervisor state management (status, summary, heartbeat)

@@ -20,6 +20,7 @@ OPTIONS:
   --worktree <name>                 Target specific git worktree/branch
   --all-worktrees                   Operate on all configured worktrees at once
   --force                           Overwrite existing files (init only)
+  --template <name>                 Main workflow for init: default, api-builder, refactor, feature, minimal
   --dry-run                         Don't send Telegram messages (start only)
   --keep-takopi                     Don't stop Takopi (stop only)
   --follow, -f                      Follow logs in real-time (logs only)

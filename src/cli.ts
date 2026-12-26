@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-import { parseArgs } from './lib/args';
+import { initOptions, parseArgs } from './lib/args';
 import { showHelp } from './commands/help';
 import { showVersion } from './commands/version';
 import { init } from './commands/init';
@@ -31,10 +31,7 @@ async function main() {
 
   switch (command) {
     case 'init':
-      await init({
-        force: parsed.flags.force as boolean,
-        worktree: parsed.flags.worktree as string | undefined,
-      });
+      await init(initOptions(parsed.flags));
       break;
     case 'start':
       await start({
