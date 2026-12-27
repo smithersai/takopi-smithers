@@ -4,19 +4,16 @@
 [![CI](https://github.com/smithersai/takopi-smithers/actions/workflows/ci.yml/badge.svg)](https://github.com/smithersai/takopi-smithers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Run a long-lived Smithers workflow in your repo, and control it from Telegram via Takopi.
-Includes a supervisor that posts periodic status updates, restarts on failure, and can auto-heal.
+Run a Smithers workflow in your repository and check its progress from Telegram through Takopi. The supervisor posts periodic updates and can restart the workflow after a failure.
 
 - Takopi: https://takopi.dev
 - Smithers: https://smithers.sh
 
-<img width="256" height="384" alt="image" src="https://github.com/user-attachments/assets/c7d20c08-9bff-449a-9eb7-3875703d3539" />
+<img width="256" height="384" alt="" src="https://github.com/user-attachments/assets/c7d20c08-9bff-449a-9eb7-3875703d3539" />
 
 ## Who this is for
 
-- Solo devs and small teams
-- "I want an agent workflow that runs for hours/days and I can poke from my phone"
-- Proof-of-concept friendly
+If you work alone or on a small team, you can leave a workflow running for hours and follow it from your phone. Start with a small project to see how the supervisor reports progress.
 
 ## Quick Start
 
