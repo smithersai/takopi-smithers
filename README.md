@@ -1,7 +1,7 @@
 # takopi-smithers
 
 [![npm version](https://badge.fury.io/js/takopi-smithers.svg)](https://www.npmjs.com/package/takopi-smithers)
-[![CI](https://github.com/evmts/takopi-smithers/actions/workflows/ci.yml/badge.svg)](https://github.com/evmts/takopi-smithers/actions/workflows/ci.yml)
+[![CI](https://github.com/smithersai/takopi-smithers/actions/workflows/ci.yml/badge.svg)](https://github.com/smithersai/takopi-smithers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 Run a long-lived Smithers workflow in your repo, and control it from Telegram via Takopi.
@@ -346,10 +346,17 @@ bunx takopi-smithers init --template feature
 bunx takopi-smithers init --template minimal
 ```
 
-The minimal workflow contains a single task named `my-task`. The API builder,
-refactoring and feature templates require the corresponding example files in
-`examples/workflows/` or `node_modules/takopi-smithers/examples/workflows/`.
-If the file is missing, initialization warns and uses the default workflow.
+The minimal workflow contains a single task named `my-task`. For the API builder,
+refactoring and feature templates, initialization checks your project's
+`examples/workflows/`, then `node_modules/takopi-smithers/examples/workflows/`,
+then the examples shipped with the running CLI. If none has the requested file,
+initialization warns and lists the default template in the summary.
+
+The supervisor sets `TAKOPI_SMITHERS_DB` to the configured `workflow.db` path.
+New templates use that path, including when copied to a worktree. Standalone
+runs keep their original database paths. For older or custom workflows, use
+`process.env.TAKOPI_SMITHERS_DB ?? ".smithers/workflow.db"` as the `dbPath`
+passed to `createSmithers` to follow the supervisor configuration.
 
 All templates include:
 - ✅ Supervisor state management (status, summary, heartbeat)

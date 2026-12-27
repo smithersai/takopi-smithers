@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Log tests now preserve existing configuration and logs. Command and configuration tests clean up only their own temporary directories.
+- The maintenance workflow moves on after an accepted review and retries the current task with feedback after a rejection.
+- Initialization can find bundled examples when run through `bunx` and reports any fallback to the default workflow.
+- New workflow templates use the supervisor's configured database, including in worktrees.
+- `doctor` now reports outstanding warnings, and CLI help links to the maintained repository.
 - `init --template` now passes the requested template to the main workflow generator.
 
 ## [1.0.0] - 2025-02-12

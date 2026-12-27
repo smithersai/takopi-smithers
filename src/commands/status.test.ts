@@ -1,14 +1,11 @@
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { Database } from "bun:sqlite";
 import { status } from "./status";
+import { enterTestDirectory } from "../../tests/temp-directory";
 
-const TEST_DIR = "./test-status-temp";
-let originalCwd: string;
-
+let cleanup: () => void;
 beforeEach(async () => {
-  originalCwd = process.cwd();
-  await Bun.write(`${TEST_DIR}/.gitkeep`, "");
-  process.chdir(TEST_DIR);
+  cleanup = enterTestDirectory();
 
   // Create config
   const configToml = `
@@ -50,10 +47,7 @@ max_attempts = 3
   db.close();
 });
 
-afterEach(async () => {
-  process.chdir(originalCwd);
-  await Bun.$`rm -rf ${TEST_DIR}`;
-});
+afterEach(() => cleanup());
 
 test("status command prints workflow status", async () => {
   // This test just ensures status() doesn't crash

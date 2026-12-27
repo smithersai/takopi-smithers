@@ -1,21 +1,13 @@
 import { test, expect, describe, beforeEach, afterEach } from 'bun:test';
 import * as fs from 'node:fs/promises';
+import { enterTestDirectory } from '../../tests/temp-directory';
 
 describe('doctor command', () => {
-  const TEST_DIR = '.test-doctor-temp';
-  const originalCwd = process.cwd();
-
-  beforeEach(async () => {
-    // Create test directory
-    await fs.mkdir(TEST_DIR, { recursive: true });
-    process.chdir(TEST_DIR);
+  let cleanup: () => void;
+  beforeEach(() => {
+    cleanup = enterTestDirectory();
   });
-
-  afterEach(async () => {
-    // Cleanup
-    process.chdir(originalCwd);
-    await fs.rm(TEST_DIR, { recursive: true, force: true });
-  });
+  afterEach(() => cleanup());
 
   test('checkBun should pass when bun is installed', async () => {
     const { doctor } = await import('./doctor');
@@ -52,4 +44,14 @@ describe('doctor command', () => {
     const configExists = await Bun.file('.takopi-smithers/config.toml').exists();
     expect(configExists).toBe(false);
   });
+});
+
+test('doctor reports warnings without changing the exit status', async () => {
+  const { summarizeResults } = await import('./doctor');
+  const pass = { status: 'pass' } as const;
+  const warn = { status: 'warn' } as const;
+  const fail = { status: 'fail' } as const;
+  expect(summarizeResults([pass])).toMatchObject({ exitCode: 0, message: expect.stringContaining('All checks passed') });
+  expect(summarizeResults([pass, warn, warn])).toMatchObject({ exitCode: 0, message: expect.stringContaining('warnings (2)') });
+  expect(summarizeResults([warn, fail])).toMatchObject({ exitCode: 1, message: expect.stringContaining('Some checks failed') });
 });

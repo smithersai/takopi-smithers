@@ -1,4 +1,5 @@
 import * as TOML from '@iarna/toml';
+import { basename, join } from 'node:path';
 import { findWorktreeByName, getWorktreeConfigPath, getWorktreeDbPath, getWorktreeWorkflowPath, getWorktreeLogsPath } from '../lib/worktree';
 import { WORKFLOW_TEMPLATE } from './workflow-template';
 
@@ -124,9 +125,9 @@ async function createConfigToml(
   results.created.push(path);
 }
 
-async function createWorkflowTemplate(
+export async function createWorkflowTemplate(
   force: boolean | undefined,
-  templateChoice: 'default' | 'api-builder' | 'refactor' | 'feature' | 'minimal' | undefined,
+  templateChoice: InitOptions['template'],
   results: { created: string[]; skipped: string[]; backed_up: string[] }
 ): Promise<void> {
   const path = '.smithers/workflow.tsx';
@@ -144,57 +145,34 @@ async function createWorkflowTemplate(
     results.backed_up.push(backupPath);
   }
 
-  // Use default template if not provided (non-interactive mode)
-  const choice = templateChoice ?? 'default';
-
-  let template: string;
-  switch (choice) {
-    case 'api-builder':
-      template = await getExampleWorkflow('api-builder.tsx');
-      results.created.push(path + ' (API builder template)');
-      break;
-    case 'refactor':
-      template = await getExampleWorkflow('refactor-codebase.tsx');
-      results.created.push(path + ' (Refactoring template)');
-      break;
-    case 'feature':
-      template = await getExampleWorkflow('feature-implementation.tsx');
-      results.created.push(path + ' (Feature implementation template)');
-      break;
-    case 'minimal':
-      template = getMinimalTemplate();
-      results.created.push(path + ' (Minimal template)');
-      break;
-    case 'default':
-    default:
-      template = WORKFLOW_TEMPLATE;
-      results.created.push(path);
-      break;
+  if (templateChoice === 'minimal') {
+    await Bun.write(path, getMinimalTemplate());
+    results.created.push(path + ' (Minimal template)');
+  } else if (templateChoice && templateChoice !== 'default' && Object.hasOwn(examples, templateChoice)) {
+    const { filename, label } = examples[templateChoice];
+    const source = await getExampleWorkflow(filename);
+    await Bun.write(path, source ?? WORKFLOW_TEMPLATE);
+    results.created.push(`${path} (${source === undefined ? 'Default' : label} template)`);
+  } else {
+    await Bun.write(path, WORKFLOW_TEMPLATE);
+    results.created.push(path);
   }
-
-  await Bun.write(path, template);
 }
 
-async function getExampleWorkflow(filename: string): Promise<string> {
-  // Try to read from examples directory
-  const examplesPath = `examples/workflows/${filename}`;
-  const examplesExists = await Bun.file(examplesPath).exists();
+const examples = {
+  'api-builder': { filename: 'api-builder.tsx', label: 'API builder' },
+  refactor: { filename: 'refactor-codebase.tsx', label: 'Refactoring' },
+  feature: { filename: 'feature-implementation.tsx', label: 'Feature implementation' },
+};
 
-  if (examplesExists) {
-    return await Bun.file(examplesPath).text();
+async function getExampleWorkflow(filename: string): Promise<string | undefined> {
+  // The running package may live in bunx's cache, outside the user's project.
+  const root = join(import.meta.dir, basename(import.meta.dir) === 'dist' ? '..' : '../..');
+  for (const directory of ['.', 'node_modules/takopi-smithers', root]) {
+    const file = Bun.file(join(directory, 'examples/workflows', filename));
+    if (await file.exists()) return file.text();
   }
-
-  // Fallback: read from package installation
-  const packagePath = `node_modules/takopi-smithers/examples/workflows/${filename}`;
-  const packageExists = await Bun.file(packagePath).exists();
-
-  if (packageExists) {
-    return await Bun.file(packagePath).text();
-  }
-
-  // Fallback to default template
   console.warn(`Warning: Could not find ${filename}, using default template`);
-  return WORKFLOW_TEMPLATE;
 }
 
 function getMinimalTemplate(): string {
@@ -209,7 +187,7 @@ const { Workflow, Task, smithers, outputs, db } = createSmithers(
   {
     output: outputSchema,
   },
-  { dbPath: ".smithers/workflow.db" }
+  { dbPath: process.env.TAKOPI_SMITHERS_DB ?? ".smithers/workflow.db" }
 );
 
 const sqlite = (db as any).$client as {
@@ -606,7 +584,7 @@ const { Workflow, Task, smithers, outputs, db } = createSmithers(
   {
     example: ExampleOutput,
   },
-  { dbPath: "${dbPath}" }
+  { dbPath: process.env.TAKOPI_SMITHERS_DB ?? "${dbPath}" }
 );
 
 const agent = new ClaudeCodeAgent({

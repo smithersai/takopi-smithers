@@ -1,27 +1,13 @@
 import { test, expect, beforeEach, afterEach } from "bun:test";
-import { init } from "./init";
+import { createWorkflowTemplate, init } from "./init";
+import { enterTestDirectory } from "../../tests/temp-directory";
 
-const TEST_DIR = "./test-init-temp";
-let originalCwd: string;
-
+let cleanup: () => void;
 beforeEach(async () => {
-  // Save original directory
-  originalCwd = process.cwd();
-
-  // Create a test directory with .git using Bun APIs
-  await Bun.write(`${TEST_DIR}/.git/.gitkeep`, "");
-  // Create a minimal git config file so git repo detection works
-  await Bun.write(`${TEST_DIR}/.git/config`, '[core]\n\trepositoryformatversion = 0\n');
-  process.chdir(TEST_DIR);
+  cleanup = enterTestDirectory();
+  await Bun.write('.git/config', '[core]\n\trepositoryformatversion = 0\n');
 });
-
-afterEach(async () => {
-  // Return to original directory
-  process.chdir(originalCwd);
-
-  // Clean up test directory using Bun's shell
-  await Bun.$`rm -rf ${TEST_DIR}`;
-});
+afterEach(() => cleanup());
 
 test("init creates all required files", async () => {
   await init();
@@ -64,20 +50,14 @@ test("init with force flag creates backups", async () => {
 });
 
 test("init fails if not in git repo", async () => {
-  // Remove .git directory using Bun's shell
-  await Bun.$`rm -rf .git`;
-
-  // Mock process.exit to prevent test from exiting
-  const exitMock = (code?: number) => {
-    throw new Error(`process.exit called with code ${code}`);
-  };
+  const restore = enterTestDirectory();
   const originalExit = process.exit;
-  process.exit = exitMock as any;
-
+  process.exit = (code) => { throw new Error(`exit ${code}`); };
   try {
-    await expect(init()).rejects.toThrow();
+    await expect(init()).rejects.toThrow('exit 1');
   } finally {
     process.exit = originalExit;
+    restore();
   }
 });
 
@@ -176,4 +156,35 @@ test("AGENTS.md appends to existing file", async () => {
   // Should contain both existing and new content
   expect(content).toContain("Existing agents");
   expect(content).toContain("TAKOPI_SMITHERS.md");
+});
+
+for (const [choice, filename] of [
+  ['api-builder', 'api-builder.tsx'],
+  ['refactor', 'refactor-codebase.tsx'],
+  ['feature', 'feature-implementation.tsx'],
+] as const) {
+  test(`selects the shipped ${choice} workflow outside the package`, async () => {
+    const results = { created: [] as string[], skipped: [], backed_up: [] };
+    await createWorkflowTemplate(false, choice, results);
+    const expected = await Bun.file(`${import.meta.dir}/../../examples/workflows/${filename}`).text();
+    expect(await Bun.file('.smithers/workflow.tsx').text()).toBe(expected);
+    expect(expected).toContain('dbPath: process.env.TAKOPI_SMITHERS_DB ??');
+    expect(results.created[0]).not.toContain('Default');
+  });
+}
+
+test('a local template still overrides the installed and shipped copies', async () => {
+  const file = 'examples/workflows/api-builder.tsx';
+  await Bun.write(file, 'project override');
+  await Bun.write('node_modules/takopi-smithers/' + file, 'installed override');
+  await createWorkflowTemplate(false, 'api-builder', { created: [], skipped: [], backed_up: [] });
+  expect(await Bun.file('.smithers/workflow.tsx').text()).toBe('project override');
+});
+
+test('minimal and default worktree copies honor the supervisor database', async () => {
+  for (const choice of ['minimal', 'default'] as const) {
+    await createWorkflowTemplate(true, choice, { created: [], skipped: [], backed_up: [] });
+    const source = await Bun.file('.smithers/workflow.tsx').text();
+    expect(source).toContain('dbPath: process.env.TAKOPI_SMITHERS_DB ?? ".smithers/workflow.db"');
+  }
 });

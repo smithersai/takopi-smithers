@@ -1,40 +1,44 @@
-import { describe, test, expect, beforeEach, afterEach } from 'bun:test';
+import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from 'bun:test';
 import { logs as logsCommand } from './logs';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { enterTestDirectory } from '../../tests/temp-directory';
 
 describe('logs command', () => {
   const testLogDir = '.takopi-smithers/logs';
   const testLogPath = `${testLogDir}/supervisor.log`;
 
+  // Exercise the real per-test hooks inside a disposable stand-in checkout.
+  let restore: () => void;
+  let checkout: string;
+  beforeAll(() => {
+    restore = enterTestDirectory();
+    checkout = process.cwd();
+    mkdirSync(testLogDir, { recursive: true });
+    writeFileSync('.takopi-smithers/sentinel', 'keep');
+    writeFileSync(testLogPath, 'existing log');
+  });
+  afterAll(() => restore());
+
+  let cleanup: () => void;
   beforeEach(() => {
+    cleanup = enterTestDirectory();
     mkdirSync(testLogDir, { recursive: true });
   });
-
   afterEach(() => {
-    try {
-      rmSync('.takopi-smithers', { recursive: true, force: true });
-    } catch {
-      // Ignore cleanup errors
-    }
+    cleanup();
+    expect(process.cwd()).toBe(checkout);
+    expect(readFileSync('.takopi-smithers/sentinel', 'utf8')).toBe('keep');
+    expect(readFileSync(testLogPath, 'utf8')).toBe('existing log');
   });
 
   test('should error if log file does not exist', async () => {
-    rmSync(testLogPath, { force: true });
-
-    let exitCode = 0;
     const originalExit = process.exit;
-    process.exit = ((code: number) => {
-      exitCode = code;
-    }) as any;
-
+    process.exit = (code) => { throw new Error(`exit ${code}`); };
     try {
-      await logsCommand();
-    } catch {
-      // Expected to throw
+      await expect(logsCommand()).rejects.toThrow('exit 1');
+    } finally {
+      process.exit = originalExit;
     }
-
-    process.exit = originalExit;
-    expect(exitCode).toBe(1);
   });
 
   test('should print last N lines by default', async () => {
@@ -49,9 +53,11 @@ describe('logs command', () => {
     const originalLog = console.log;
     console.log = (msg: string) => capturedLogs.push(msg);
 
-    await logsCommand({ lines: 10 });
-
-    console.log = originalLog;
+    try {
+      await logsCommand({ lines: 10 });
+    } finally {
+      console.log = originalLog;
+    }
 
     expect(capturedLogs.length).toBe(10);
     expect(capturedLogs[0]).toContain('Log line 90');
@@ -72,9 +78,11 @@ describe('logs command', () => {
     const originalLog = console.log;
     console.log = (msg: string) => capturedLogs.push(msg);
 
-    await logsCommand({ level: 'error' });
-
-    console.log = originalLog;
+    try {
+      await logsCommand({ level: 'error' });
+    } finally {
+      console.log = originalLog;
+    }
 
     expect(capturedLogs.length).toBe(1);
     expect(capturedLogs[0]).toContain('Error message');

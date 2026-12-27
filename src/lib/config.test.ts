@@ -1,17 +1,12 @@
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { loadConfig, getTelegramCredentials } from "./config";
+import { enterTestDirectory } from "../../tests/temp-directory";
 
-const TEST_DIR = "./test-config-temp";
-
-beforeEach(async () => {
-  await Bun.write(`${TEST_DIR}/.gitkeep`, "");
-  process.chdir(TEST_DIR);
+let cleanup: () => void;
+beforeEach(() => {
+  cleanup = enterTestDirectory();
 });
-
-afterEach(async () => {
-  process.chdir("..");
-  await Bun.$`rm -rf ${TEST_DIR}`;
-});
+afterEach(() => cleanup());
 
 test("loadConfig parses TOML correctly", async () => {
   const configToml = `

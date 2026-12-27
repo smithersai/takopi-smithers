@@ -1,3 +1,5 @@
+import packageJson from '../../package.json';
+
 export function showHelp(): void {
   const helpText = `
 takopi-smithers - Run long-lived Smithers workflows controlled by Takopi via Telegram
@@ -66,7 +68,7 @@ WORKTREE SUPPORT:
   See docs/worktrees.md for detailed setup.
 
 DOCUMENTATION:
-  https://github.com/yourusername/takopi-smithers
+  ${packageJson.repository.url.replace(/\.git$/, '')}
 
 REQUIREMENTS:
   - Bun runtime

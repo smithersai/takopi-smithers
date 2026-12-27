@@ -135,7 +135,7 @@ export class Supervisor {
         cwd: process.cwd(),
         stdout: "pipe",
         stderr: "pipe",
-        env: { ...process.env },
+        env: { ...process.env, TAKOPI_SMITHERS_DB: this.config.workflow.db },
         onExit: async (proc, exitCode: number | null, signalCode: number | null) => {
           await log(
             `Smithers exited with code ${exitCode}, signal ${signalCode}`,

@@ -51,7 +51,7 @@ const { Workflow, Task, Sequence, smithers, outputs, db } = createSmithers(
     validation: validationSchema,
     output: outputSchema,
   },
-  { dbPath: ".smithers/api-builder.db" }
+  { dbPath: process.env.TAKOPI_SMITHERS_DB ?? ".smithers/api-builder.db" }
 );
 
 const sqlite = (db as any).$client as {

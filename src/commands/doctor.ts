@@ -26,15 +26,20 @@ export async function doctor(): Promise<void> {
   // Print results
   printResults(results);
 
-  // Exit with appropriate code
-  const hasFails = results.some((r) => r.status === 'fail');
-  if (hasFails) {
-    console.log('\n❌ Some checks failed. Please address the issues above.\n');
-    process.exit(1);
-  } else {
-    console.log('\n✅ All checks passed!\n');
-    process.exit(0);
+  const summary = summarizeResults(results);
+  console.log(`\n${summary.message}\n`);
+  process.exit(summary.exitCode);
+}
+
+export function summarizeResults(results: readonly Pick<CheckResult, 'status'>[]) {
+  if (results.some((result) => result.status === 'fail')) {
+    return { exitCode: 1, message: '❌ Some checks failed. Please address the issues above.' };
   }
+  const warnings = results.filter((result) => result.status === 'warn').length;
+  if (warnings) {
+    return { exitCode: 0, message: `⚠️  Checks completed with warnings (${warnings}). Review the guidance above.` };
+  }
+  return { exitCode: 0, message: '✅ All checks passed!' };
 }
 
 async function checkBun(): Promise<CheckResult> {

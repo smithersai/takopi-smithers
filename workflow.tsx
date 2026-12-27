@@ -1,5 +1,6 @@
 import { createSmithers, ClaudeCodeAgent } from "smithers-orchestrator";
 import { z } from "zod";
+import { maintenanceState } from "./workflow-phase";
 
 const inputSchema = z.object({
   specPath: z.string().default("SPEC.md"),
@@ -95,13 +96,13 @@ export default smithers((ctx) => {
   const implementations = ctx.outputs.implement ?? [];
   const reviews = ctx.outputs.review ?? [];
 
-  const needsPlan = plans.length === 0 || reviews.at(-1)?.lgtm;
-  const needsImplementation = !needsPlan && implementations.length < plans.length;
-  const needsReview = !needsPlan && !needsImplementation && reviews.length < implementations.length;
-
-  const latestPlan = plans.at(-1);
+  const { phase, completedTasks } = maintenanceState(plans.length, implementations.length, reviews);
+  const plan = plans[completedTasks];
   const latestImplementation = implementations.at(-1);
-  const completedTasks = reviews.filter((review: any) => review.lgtm).length;
+  const review = reviews.at(-1);
+  const feedback = review && !review.lgtm
+    ? ` Previous review: ${review.review}. Issues: ${JSON.stringify(review.issues)}`
+    : "";
 
   updateState("supervisor.status", "running");
   updateState("supervisor.summary", `Maintenance workflow: ${completedTasks} accepted tasks`);
@@ -109,16 +110,16 @@ export default smithers((ctx) => {
   return (
     <Workflow name="takopi-smithers-maintenance">
       <Ralph until={false} maxIterations={100} onMaxReached="return-last">
-        <Task id="plan" output={outputs.plan} agent={plannerAgent} skipIf={!needsPlan} retries={2}>
+        <Task id="plan" output={outputs.plan} agent={plannerAgent} skipIf={phase !== "plan"} retries={2}>
           {`Read ${ctx.input.specPath ?? "SPEC.md"}, inspect the repo, and choose the next conservative improvement.`}
         </Task>
 
-        <Task id="implement" output={outputs.implement} agent={implementAgent} skipIf={!needsImplementation} retries={2}>
-          {`Implement this task: ${latestPlan?.taskName ?? "unknown"}. Details: ${latestPlan?.implementationPrompt ?? ""}`}
+        <Task id="implement" output={outputs.implement} agent={implementAgent} skipIf={phase !== "implement"} retries={2}>
+          {`Implement this task: ${plan?.taskName ?? "unknown"}. Details: ${plan?.implementationPrompt ?? ""}${feedback}`}
         </Task>
 
-        <Task id="review" output={outputs.review} agent={reviewAgent} skipIf={!needsReview} retries={2}>
-          {`Review the implementation for ${latestPlan?.taskName ?? "unknown"}. Summary: ${latestImplementation?.summary ?? ""}. Tests: ${latestImplementation?.testOutput ?? ""}`}
+        <Task id="review" output={outputs.review} agent={reviewAgent} skipIf={phase !== "review"} retries={2}>
+          {`Review the implementation for ${plan?.taskName ?? "unknown"}. Summary: ${latestImplementation?.summary ?? ""}. Tests: ${latestImplementation?.testOutput ?? ""}`}
         </Task>
       </Ralph>
 
