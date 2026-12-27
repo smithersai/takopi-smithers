@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from 'bun:test';
 import { logs as logsCommand } from './logs';
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
 import { enterTestDirectory } from '../../tests/temp-directory';
 
 describe('logs command', () => {
@@ -86,5 +86,44 @@ describe('logs command', () => {
 
     expect(capturedLogs.length).toBe(1);
     expect(capturedLogs[0]).toContain('Error message');
+  });
+
+  test('follow uses byte offsets and restarts on truncation and rotation', async () => {
+    writeFileSync(testLogPath, '[info] ' + '🍎'.repeat(30) + '\n');
+    const lines: string[] = [];
+    const originalLog = console.log;
+    const originalInterval = globalThis.setInterval;
+    const listeners = new Set(process.listeners('SIGINT'));
+    let poll!: () => Promise<void>;
+    try {
+      console.log = (line: string) => { lines.push(line); };
+      globalThis.setInterval = ((callback: () => Promise<void>) => {
+        poll = callback;
+        return 1;
+      }) as unknown as typeof setInterval;
+      await logsCommand({ follow: true, level: 'error' });
+      lines.length = 0;
+
+      appendFileSync(testLogPath, '[error] appended\n');
+      await poll();
+      writeFileSync(testLogPath, '[error] truncated\n');
+      await poll();
+      renameSync(testLogPath, testLogPath + '.1');
+      await poll();
+      writeFileSync(testLogPath, '[info] ignored\n[error] after rotation\n');
+      await poll();
+      await poll();
+
+      expect(lines).toHaveLength(3);
+      expect(lines[0]).toContain('appended');
+      expect(lines[1]).toContain('truncated');
+      expect(lines[2]).toContain('after rotation');
+    } finally {
+      globalThis.setInterval = originalInterval;
+      console.log = originalLog;
+      for (const handler of process.listeners('SIGINT')) {
+        if (!listeners.has(handler)) process.off('SIGINT', handler);
+      }
+    }
   });
 });

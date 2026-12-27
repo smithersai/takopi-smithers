@@ -1,3 +1,6 @@
+import { Buffer } from 'node:buffer';
+import { TextDecoder } from 'node:util';
+import { open } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
 interface LogsOptions {
@@ -107,31 +110,51 @@ export async function logs(options: LogsOptions = {}): Promise<void> {
   }
 
   if (options.follow) {
-    // Follow mode: print initial lines, then poll for new content
-    let lastSize = 0;
+    let identity: string | undefined;
+    let offset = 0;
+    let decoder = new TextDecoder();
 
-    const pollInterval = setInterval(async () => {
+    async function readUpdates(initial: boolean): Promise<void> {
+      // Stat and read the same open file, even if the path rotates during a poll.
+      const file = await open(logPath, 'r');
       try {
-        const file = Bun.file(logPath);
-        const size = file.size;
-
-        if (size > lastSize) {
-          const content = await file.text();
-          const newContent = content.slice(lastSize);
-          printFilteredLines(newContent, false);
-          lastSize = size;
+        const { dev, ino, size } = await file.stat();
+        const current = `${dev}:${ino}`;
+        if (identity !== current || size < offset) {
+          offset = 0;
+          decoder = new TextDecoder();
         }
+        identity = current;
+        if (size === offset) return;
+
+        // File sizes are bytes. Slicing decoded text by that offset skips
+        // characters after non-ASCII log entries.
+        const data = Buffer.alloc(size - offset);
+        const { bytesRead } = await file.read(data, 0, data.length, offset);
+        offset += bytesRead;
+        printFilteredLines(decoder.decode(data.subarray(0, bytesRead), { stream: true }), initial);
+      } finally {
+        await file.close();
+      }
+    }
+
+    await readUpdates(true);
+    let reading = false;
+    const pollInterval = setInterval(async () => {
+      if (reading) return;
+      reading = true;
+      try {
+        await readUpdates(false);
       } catch (error) {
+        // Rotation can briefly leave the path absent between rename and create.
+        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return;
         console.error(`Error reading log file: ${error}`);
         clearInterval(pollInterval);
         process.exit(1);
+      } finally {
+        reading = false;
       }
-    }, 1000); // Poll every 1 second
-
-    // Print initial content
-    const initialContent = await Bun.file(logPath).text();
-    printFilteredLines(initialContent);
-    lastSize = (await Bun.file(logPath)).size;
+    }, 1000);
 
     console.log('\n--- Following logs (Ctrl+C to stop) ---\n');
 
