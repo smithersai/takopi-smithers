@@ -448,3 +448,15 @@ bun run test:package
 
 This runs agent CLIs with the ability to read/write files and run commands in your repo.
 Only use in trusted repositories and environments.
+
+## Tested behavior
+
+Running `init` again leaves existing files alone. With `--force`, it backs them up. The [initialization tests](src/commands/init.test.ts) exercise both paths in temporary directories and check the generated TOML.
+
+Run the linked tests from the repository root after installing dependencies.
+
+```sh
+bun test src/commands/help.test.ts src/commands/init.test.ts src/commands/logDisplay.test.ts
+```
+
+If you change a linked test, update this page in the same change. [How Smithers checks the links](https://github.com/smithersai/action/blob/2c1ef951d3fdb397325333f7c3a26429e5a315af/docs/impact.md)
