@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Telegram delivery and auto-heal now record outcomes and timing without copying raw transport errors, messages or agent output into supervisor logs. Dry runs omit recipients and message previews.
+- A failed supervisor log write warns on stderr and leaves console output and restart handling active. Later events retry the file.
 - Supervisor logs append each entry so short messages and concurrent updates preserve prior lines and UTF-8 text.
 - The supervisor, worktree status, and recovery diagnostics now read the configured heartbeat key. Hang checks allow each child a full startup timeout, respect pause state, and cannot terminate a replacement during notification.
 - Log tests now preserve existing configuration and logs. Command and configuration tests clean up only their own temporary directories.

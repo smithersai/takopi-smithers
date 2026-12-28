@@ -2,7 +2,7 @@ import { log } from "./logger";
 
 interface TelegramResponse {
   ok: boolean;
-  description?: string;
+  error_code?: unknown;
 }
 
 export async function sendTelegramMessage(
@@ -13,8 +13,7 @@ export async function sendTelegramMessage(
   messageThreadId?: number
 ): Promise<void> {
   if (dryRun) {
-    await log(`[DRY RUN] Would send Telegram message to chat ${chatId}:`);
-    await log(message);
+    await log("event=telegram.delivery outcome=dry_run");
     return;
   }
 
@@ -30,26 +29,48 @@ export async function sendTelegramMessage(
     body.message_thread_id = messageThreadId;
   }
 
+  // Request URLs contain the token. Neither transport errors nor response
+  // descriptions are safe to pass through to callers that log exceptions.
+  const started = Bun.nanoseconds();
+  const elapsedMs = () => Math.round((Bun.nanoseconds() - started) / 1e6);
+  async function fail(
+    reason: "network" | "invalid_response" | "rejected",
+    status?: number,
+    code?: unknown
+  ): Promise<never> {
+    let diagnostic = `reason=${reason}`;
+    if (status !== undefined) diagnostic += ` http_status=${status}`;
+    if (typeof code === "number" && Number.isInteger(code) && code >= 400 && code <= 599) {
+      diagnostic += ` api_code=${code}`;
+    }
+    await log(`event=telegram.delivery outcome=failed ${diagnostic} elapsed_ms=${elapsedMs()}`, "error");
+    // Callers may log the error with operation context. Keep the event ID unique.
+    throw new Error(`Telegram delivery failed (${diagnostic})`);
+  }
+
+  let response: Response;
   try {
-    const response = await fetch(url, {
+    response = await fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
     });
-
-    const data = (await response.json()) as TelegramResponse;
-
-    if (!data.ok) {
-      throw new Error(`Telegram API error: ${data.description || "Unknown error"}`);
-    }
-
-    await log("Telegram message sent successfully");
-  } catch (error) {
-    await log(`Failed to send Telegram message: ${error}`, "error");
-    throw error;
+  } catch {
+    return fail("network");
   }
+
+  let data: TelegramResponse;
+  try {
+    data = (await response.json()) as TelegramResponse;
+  } catch {
+    return fail("invalid_response", response.status);
+  }
+
+  if (typeof data?.ok !== "boolean") return fail("invalid_response", response.status);
+  if (!response.ok || !data.ok) return fail("rejected", response.status, data.error_code);
+  await log(`event=telegram.delivery outcome=sent http_status=${response.status} elapsed_ms=${elapsedMs()}`);
 }
 
 export function formatStatusMessage(

@@ -51,13 +51,12 @@ export class PiAdapter implements AutoHealAdapter {
       const stdout = await new Response(proc.stdout).text();
       const stderr = await new Response(proc.stderr).text();
 
-      await log(`Pi exited with code ${exitCode}`);
-      await log(`Pi stdout: ${stdout.slice(0, 500)}`);
-      if (stderr) await log(`Pi stderr: ${stderr.slice(0, 500)}`, 'warn');
+      await log(`event=autoheal.process_exit engine=${this.name} exit_code=${exitCode} stdout_chars=${stdout.length} stderr_chars=${stderr.length}`);
 
       if (timedOut) {
         return {
           success: false,
+          failureReason: 'timeout',
           error: `Pi timed out after ${this.timeoutMs}ms`,
           agentOutput: stdout + '\n' + stderr,
         };
@@ -66,6 +65,7 @@ export class PiAdapter implements AutoHealAdapter {
       if (exitCode !== 0) {
         return {
           success: false,
+          failureReason: 'nonzero_exit',
           error: `Pi failed with exit code ${exitCode}`,
           agentOutput: stdout + '\n' + stderr,
         };
@@ -82,6 +82,7 @@ export class PiAdapter implements AutoHealAdapter {
     } catch (err) {
       return {
         success: false,
+        failureReason: 'invocation',
         error: `Pi invocation failed: ${err}`,
       };
     }

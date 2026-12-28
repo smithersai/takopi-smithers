@@ -24,6 +24,9 @@ export interface AutoHealResult {
   patchedWorkflow?: string;
   error?: string;
   agentOutput?: string;
+  // Only this category may enter diagnostics. Output and errors can contain
+  // workflow content and are kept solely for direct adapter callers.
+  failureReason?: 'timeout' | 'nonzero_exit' | 'turn_failed' | 'incomplete' | 'invocation';
 }
 
 /**
@@ -139,7 +142,7 @@ export async function attemptAutoHeal(
   const adapter = getAdapter(config.autoheal.engine);
   if (!adapter) {
     await log(
-      `Unknown auto-heal engine: ${config.autoheal.engine}. Skipping auto-heal.`,
+      'event=autoheal.attempt outcome=skipped reason=unknown_engine',
       'error'
     );
     return false;
@@ -160,18 +163,15 @@ export async function attemptAutoHeal(
   await log(`Repair prompt length: ${prompt.length} chars`);
 
   // 4. Invoke adapter
+  const started = Bun.nanoseconds();
   const result = await adapter.invoke(prompt, context.workflowScript, context);
 
-  // 5. Handle result
+  const elapsedMs = Math.round((Bun.nanoseconds() - started) / 1e6);
   if (result.success) {
-    await log('✅ Auto-heal succeeded! Workflow file patched.');
-    await log(`Patched workflow length: ${result.patchedWorkflow?.length ?? 0} chars`);
-    return true;
+    await log(`event=autoheal.attempt outcome=succeeded engine=${adapter.name} elapsed_ms=${elapsedMs}`);
   } else {
-    await log(`❌ Auto-heal failed: ${result.error}`, 'error');
-    if (result.agentOutput) {
-      await log(`Agent output: ${result.agentOutput.slice(0, 1000)}`, 'error');
-    }
-    return false;
+    const reason = result.failureReason ?? 'unknown';
+    await log(`event=autoheal.attempt outcome=failed engine=${adapter.name} reason=${reason} elapsed_ms=${elapsedMs}`, 'error');
   }
+  return result.success;
 }

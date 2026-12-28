@@ -184,7 +184,9 @@ Next update in 10 minutes
 
 **Dry-run mode:**
 
-Run with `--dry-run` to print messages to console instead of sending:
+With `--dry-run`, the supervisor skips Takopi startup and Telegram delivery.
+It logs `event=telegram.delivery outcome=dry_run` when a message would be sent.
+This command **still starts the Smithers workflow**.
 
 ```bash
 bunx takopi-smithers start --dry-run
@@ -224,14 +226,35 @@ This prevents multiple restarts during rapid file edits (e.g., auto-save in edit
 - Smithers logs are written to stdout/stderr (captured by supervisor)
 - Takopi logs to stdout/stderr (passed through)
 
+### Delivery and repair events
+
+- `event=telegram.delivery` reports `outcome=sent`, `dry_run` or `failed`.
+  A failure has `reason=network` when the request failed, `invalid_response`
+  when the response could not be decoded or lacked a boolean `ok`, or
+  `rejected` when HTTP or Telegram reported failure. Check `http_status` and
+  `api_code` when available. Live requests include `elapsed_ms`. Transport
+  exceptions, response descriptions, chat IDs and message contents stay out
+  of these records and the errors passed to callers.
+- `event=autoheal.attempt` reports the engine, outcome and adapter duration in
+  milliseconds. Failure reasons include `timeout`, `nonzero_exit`, `turn_failed`,
+  `incomplete` and `invocation`. Look for `event=autoheal.process_exit` to
+  see the exit code and output lengths, or `event=autoheal.codex_events` to
+  check for malformed lines. Adapters omit the raw output from supervisor logs.
+  The separate `.takopi-smithers/autoheal-prompt*.txt` files still include
+  workflow code, database state and recent logs. Treat them as private.
+- If creating or appending the log fails, the supervisor prints
+  `event=log.write_failed` with a filesystem code to stderr once per outage.
+  Inspect disk space and permissions on `.takopi-smithers/logs`. Console output
+  continues and each new event retries the file. Missed entries are not replayed.
+
 ### Log Format
 
 ```
-[2026-02-11T23:01:15.924Z] [info] Starting supervisor...
-[2026-02-11T23:01:16.124Z] [info] Takopi started with PID 12345
-[2026-02-11T23:01:16.324Z] [info] Smithers started with PID 12346
-[2026-02-11T23:11:16.124Z] [warn] Health check: Heartbeat is stale (threshold: 300s)
-[2026-02-11T23:11:20.124Z] [error] Smithers exited with code 1, signal null
+[2026-02-11T23:01:15.924Z] [INFO] Starting supervisor...
+[2026-02-11T23:01:16.124Z] [INFO] Takopi started with PID 12345
+[2026-02-11T23:01:16.324Z] [INFO] Smithers started with PID 12346
+[2026-02-11T23:11:16.124Z] [WARN] Health check: Heartbeat is stale (threshold: 300s)
+[2026-02-11T23:11:20.124Z] [ERROR] Smithers exited with code 1, signal null
 ```
 
 ### Log Levels

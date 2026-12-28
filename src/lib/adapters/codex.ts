@@ -46,22 +46,26 @@ export class CodexAdapter implements AutoHealAdapter {
       const exitCode = await proc.exited;
       const stdout = await new Response(proc.stdout).text();
 
-      await log(`Codex exited with code ${exitCode}`);
+      await log(`event=autoheal.process_exit engine=${this.name} exit_code=${exitCode} stdout_chars=${stdout.length}`);
 
       // Parse JSONL output (one JSON object per line)
       const events: CodexEvent[] = [];
       const lines = stdout.split('\n').filter((line) => line.trim());
 
+      let invalidLines = 0;
       for (const line of lines) {
         try {
           const event = JSON.parse(line) as CodexEvent;
           events.push(event);
         } catch {
-          await log(`Failed to parse JSONL line: ${line.slice(0, 100)}`, 'warn');
+          invalidLines++;
         }
       }
 
-      await log(`Parsed ${events.length} Codex events`);
+      await log(
+        `event=autoheal.codex_events parsed=${events.length} invalid_lines=${invalidLines}`,
+        invalidLines ? 'warn' : 'info'
+      );
 
       // Determine success/failure from events
       const turnCompleted = events.find((e) => e.type === 'turn.completed');
@@ -71,6 +75,7 @@ export class CodexAdapter implements AutoHealAdapter {
         const errorMsg = turnFailed.turn?.error?.message || 'Unknown error';
         return {
           success: false,
+          failureReason: 'turn_failed',
           error: `Codex turn failed: ${errorMsg}`,
           agentOutput: stdout,
         };
@@ -79,6 +84,7 @@ export class CodexAdapter implements AutoHealAdapter {
       if (!turnCompleted) {
         return {
           success: false,
+          failureReason: 'incomplete',
           error: 'Codex did not complete successfully (no turn.completed event)',
           agentOutput: stdout,
         };
@@ -102,6 +108,7 @@ export class CodexAdapter implements AutoHealAdapter {
     } catch (err) {
       return {
         success: false,
+        failureReason: 'invocation',
         error: `Codex invocation failed: ${err}`,
       };
     }

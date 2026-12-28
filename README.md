@@ -165,6 +165,20 @@ takopi-smithers logs --lines 50     # Show last 50 lines
 takopi-smithers doctor              # Run diagnostics and verify setup
 ```
 
+### Reading supervisor diagnostics
+
+Use `takopi-smithers logs --level error --lines 20` to inspect recent failures.
+For example, `event=telegram.delivery outcome=failed reason=network` means the
+request failed before a response arrived. Check connectivity from the supervisor
+host. For `reason=rejected`, inspect `http_status` and any `api_code`.
+An `event=autoheal.attempt` record reports the engine, outcome and elapsed time.
+See the [logging guide](docs/architecture.md#logging) for failure categories.
+
+On upgrade, replace filters on raw Telegram errors or agent output with these
+event names. Dry runs log `outcome=dry_run` and omit the message and recipient.
+No config migration is required. Existing logs and saved repair prompts can
+contain sensitive data. Restrict access and review them before sharing.
+
 ## Configuration
 
 `.takopi-smithers/config.toml`:

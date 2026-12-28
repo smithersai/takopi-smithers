@@ -36,13 +36,12 @@ export class ClaudeCodeAdapter implements AutoHealAdapter {
       const stdout = await new Response(proc.stdout).text();
       const stderr = await new Response(proc.stderr).text();
 
-      await log(`Claude Code exited with code ${exitCode}`);
-      await log(`Claude stdout: ${stdout.slice(0, 500)}`);
-      if (stderr) await log(`Claude stderr: ${stderr.slice(0, 500)}`, 'warn');
+      await log(`event=autoheal.process_exit engine=${this.name} exit_code=${exitCode} stdout_chars=${stdout.length} stderr_chars=${stderr.length}`);
 
       if (exitCode !== 0) {
         return {
           success: false,
+          failureReason: 'nonzero_exit',
           error: `Claude Code failed with exit code ${exitCode}`,
           agentOutput: stdout + '\n' + stderr,
         };
@@ -59,6 +58,7 @@ export class ClaudeCodeAdapter implements AutoHealAdapter {
     } catch (err) {
       return {
         success: false,
+        failureReason: 'invocation',
         error: `Auto-heal invocation failed: ${err}`,
       };
     }
