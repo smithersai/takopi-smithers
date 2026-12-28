@@ -32,6 +32,9 @@ export async function doctor(): Promise<void> {
 }
 
 export function summarizeResults(results: readonly Pick<CheckResult, 'status'>[]) {
+  if (results.length === 0) {
+    return { exitCode: 1, message: 'No doctor checks ran. Verify the selected checks and try again.' };
+  }
   if (results.some((result) => result.status === 'fail')) {
     return { exitCode: 1, message: '❌ Some checks failed. Please address the issues above.' };
   }

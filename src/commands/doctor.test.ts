@@ -55,3 +55,8 @@ test('doctor reports warnings without changing the exit status', async () => {
   expect(summarizeResults([pass, warn, warn])).toMatchObject({ exitCode: 0, message: expect.stringContaining('warnings (2)') });
   expect(summarizeResults([warn, fail])).toMatchObject({ exitCode: 1, message: expect.stringContaining('Some checks failed') });
 });
+
+test('doctor reports an empty check run as incomplete', async () => {
+  const { summarizeResults } = await import('./doctor');
+  expect(summarizeResults([])).toMatchObject({ exitCode: 1, message: expect.stringContaining('No doctor checks') });
+});
