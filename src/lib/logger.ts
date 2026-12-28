@@ -1,7 +1,9 @@
+import { appendFile, mkdir } from "node:fs/promises";
+
 const LOG_DIR = ".takopi-smithers/logs";
 
 export async function ensureLogDir(): Promise<void> {
-  await Bun.write(`${LOG_DIR}/.gitkeep`, "");
+  await mkdir(LOG_DIR, { recursive: true });
 }
 
 export async function log(message: string, level: "info" | "error" | "warn" = "info"): Promise<void> {
@@ -9,10 +11,7 @@ export async function log(message: string, level: "info" | "error" | "warn" = "i
   const logEntry = `[${timestamp}] [${level.toUpperCase()}] ${message}\n`;
 
   await ensureLogDir();
-  const file = Bun.file(`${LOG_DIR}/supervisor.log`);
-  const writer = file.writer();
-  writer.write(logEntry);
-  await writer.end();
+  await appendFile(`${LOG_DIR}/supervisor.log`, logEntry, "utf8");
 
   // Also print to console
   if (level === "error") {
