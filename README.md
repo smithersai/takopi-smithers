@@ -106,7 +106,9 @@ Or, if you already ran `takopi --onboard`, the supervisor will fall back to read
 
 ### Step 7: (Optional) Set workflow input
 
-If your workflow needs input (e.g. a spec file path), uncomment and set the input field:
+Omit `input` or supply a TOML table. If you have a scalar or list, put it
+under the key your workflow expects. For example, a workflow that reads
+`ctx.input.specPath` can use this configuration.
 
 ```toml
 [workflow]

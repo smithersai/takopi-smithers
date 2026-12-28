@@ -1,15 +1,22 @@
 import { z } from 'zod';
 
-export type AutoHealEngine = 'claude' | 'codex' | 'opencode' | 'pi';
-
 const AutoHealEngineSchema = z.enum(['claude', 'codex', 'opencode', 'pi']);
+export type AutoHealEngine = z.infer<typeof AutoHealEngineSchema>;
+
+const WorkflowInputSchema = z.preprocess((value) => {
+  // @iarna/toml tags tables with non-enumerable symbols that z.record checks as keys.
+  if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    return { ...value };
+  }
+  return value;
+}, z.record(z.string(), z.unknown()));
 
 const ConfigSchema = z.object({
   version: z.number(),
   workflow: z.object({
     script: z.string(),
     db: z.string(),
-    input: z.any().optional(),
+    input: WorkflowInputSchema.optional(),
   }),
   updates: z.object({
     enabled: z.boolean(),
@@ -23,7 +30,7 @@ const ConfigSchema = z.object({
     max_restart_attempts: z.number(),
   }),
   takopi: z.object({
-    engine: z.enum(['claude', 'codex', 'opencode', 'pi']).default('codex'),
+    engine: AutoHealEngineSchema.default('codex'),
   }).optional(),
   telegram: z.object({
     bot_token: z.string(),
@@ -51,42 +58,7 @@ const TakopiConfigSchema = z.object({
   }).optional(),
 }).optional();
 
-export interface Config {
-  version: number;
-  workflow: {
-    script: string;
-    db: string;
-    input?: Record<string, unknown>;
-  };
-  updates: {
-    enabled: boolean;
-    interval_seconds: number;
-  };
-  health: {
-    heartbeat_key: string;
-    heartbeat_write_interval_seconds: number;
-    hang_threshold_seconds: number;
-    restart_backoff_seconds: number[];
-    max_restart_attempts: number;
-  };
-  takopi?: {
-    engine: 'claude' | 'codex' | 'opencode' | 'pi';
-  };
-  telegram: {
-    bot_token: string;
-    chat_id: number;
-    message_thread_id?: number;
-  };
-  autoheal: {
-    enabled: boolean;
-    engine: AutoHealEngine;
-    max_attempts: number;
-  };
-  worktree?: {
-    name: string;
-    branch: string;
-  };
-}
+export type Config = z.infer<typeof ConfigSchema>;
 
 export interface WorktreeConfig extends Config {
   worktree: {

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Workflow input must be a TOML table when supplied. Wrap a scalar or array under the key your workflow expects before upgrading.
 - Telegram delivery and auto-heal now record outcomes and timing without copying raw transport errors, messages or agent output into supervisor logs. Dry runs omit recipients and message previews.
 - A failed supervisor log write warns on stderr and leaves console output and restart handling active. Later events retry the file.
 - Supervisor logs append each entry so short messages and concurrent updates preserve prior lines and UTF-8 text.
