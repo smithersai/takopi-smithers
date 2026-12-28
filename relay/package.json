@@ -1,0 +1,37 @@
+{
+  "name": "workroom-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Approve a blocked script or Smithers run from Telegram or Slack, once, for exactly the version you read",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "workroom-relay": "bin.js"
+  },
+  "files": [
+    "bin.js",
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/smithersai/takopi-smithers.git",
+    "directory": "relay"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test 'test/*.test.ts'",
+    "check": "npm run typecheck && npm test && npm run build",
+    "prepack": "npm run build",
+    "e2e:smithers": "node --test test/e2e/smithers.e2e.ts",
+    "e2e:claude": "node --test test/e2e/claude.e2e.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  }
+}

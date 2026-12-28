@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workroom Relay cards</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#141513);--ink:light-dark(#1b1c1a,#ecece6);--soft:light-dark(#62645d,#a3a59b);--card:light-dark(#fff,#20221f);--line:light-dark(#dcdcd5,#343731);--code:light-dark(#f1f1ec,#171916);--yes:#1f7a44;--no:#b3332b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:48px 24px 80px}h1{font-size:32px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}header p{margin:0;max-width:62ch;color:var(--soft)}
+nav{display:flex;gap:8px;margin:24px 0 32px}nav label{padding:8px 16px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+input{position:absolute;opacity:0}#tg:checked~nav [for=tg],#sl:checked~nav [for=sl]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#tg:focus-visible~nav [for=tg],#sl:focus-visible~nav [for=sl]{outline:3px solid #4a7dff;outline-offset:2px}
+#tg:checked~section .slack,#sl:checked~section .telegram{display:none}
+section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:40px 28px;align-items:start}
+article h2{font-size:17px;margin:0}article>p{margin:0 0 12px;color:var(--soft);font-size:14px}
+.bubble{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.42;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble.slack{white-space:normal;border-radius:6px;border-left:4px solid var(--line)}.bubble p,.bubble h4{margin:0 0 8px}
+pre{margin:0;background:var(--code);border-radius:8px;padding:10px 12px;font:12.5px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.slack pre{margin:0 0 8px}code{font:13px ui-monospace,Menlo,monospace}
+.buttons{display:flex;gap:6px;margin-top:6px}.buttons.stack{flex-direction:column}.buttons span{flex:1;text-align:center;padding:11px 12px;border-radius:9px;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card)}
+.buttons .yes{background:var(--yes);color:#fff;border-color:var(--yes)}.buttons .no{background:var(--no);color:#fff;border-color:var(--no)}
+.buttons.slack span{flex:none}.buttons.slack.stack{flex-direction:row;flex-wrap:wrap}
+</style>
+<main><header><h1>Workroom Relay cards</h1><p>Every state a request can reach, drawn by the code that sends it. The plan and names are examples. Colours follow this page, not the chat apps.</p></header>
+<input type="radio" name="s" id="tg" checked><input type="radio" name="s" id="sl">
+<nav aria-label="Chat service"><label for="tg">Telegram</label><label for="sl">Slack</label></nav>
+<section><article><h2>Waiting</h2><p>The version on the button is the version that runs.</p><div class="telegram"><div class="bubble">🟡 <b>Waiting for your decision</b>
+
+<b>Replace the api server</b>
+Runs: <code>terraform apply tfplan</code>
+
+<pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre>
+Also pinned: <code>tfplan (48,213 bytes, 7c1e09aa)</code>
+Commit: <code>4f62ddf814e3</code>
+From: <code>infra on build-1</code>
+Version 1c72a200 · expires at 17:30 UTC, in 30 min</div><div class="buttons telegram"><span class="yes">Approve 1c72a200</span><span class="no">Deny</span></div></div><div class="slack"><div class="bubble slack"><p>🟡 Waiting for your decision</p><h4>Replace the api server</h4><p>Runs: terraform apply tfplan</p><pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre><p>Also pinned: tfplan (48,213 bytes, 7c1e09aa)<br>Commit: 4f62ddf814e3<br>From: infra on build-1<br>Version 1c72a200 · expires at 17:30 UTC, in 30 min</p></div><div class="buttons slack"><span class="yes">Approve 1c72a200</span><span class="no">Deny</span></div></div></article>
+<article><h2>Finished</h2><p>The same card reports how the command ended.</p><div class="telegram"><div class="bubble">✅ <b>Approved by Ada at 17:04 UTC. Finished in 2 min.</b>
+
+<b>Replace the api server</b>
+Runs: <code>terraform apply tfplan</code>
+
+<pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre>
+Also pinned: <code>tfplan (48,213 bytes, 7c1e09aa)</code>
+Commit: <code>4f62ddf814e3</code>
+From: <code>infra on build-1</code>
+Version 1c72a200</div></div><div class="slack"><div class="bubble slack"><p>✅ Approved by Ada at 17:04 UTC. Finished in 2 min.</p><h4>Replace the api server</h4><p>Runs: terraform apply tfplan</p><pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre><p>Also pinned: tfplan (48,213 bytes, 7c1e09aa)<br>Commit: 4f62ddf814e3<br>From: infra on build-1<br>Version 1c72a200</p></div></div></article>
+<article><h2>Failed</h2><p>A failure also sends a message, because edits are silent.</p><div class="telegram"><div class="bubble">❌ <b>Approved by Ada at 17:04 UTC. Failed after 41 s (exit 1).</b>
+
+<b>Replace the api server</b>
+Runs: <code>terraform apply tfplan</code>
+
+<pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre>
+Also pinned: <code>tfplan (48,213 bytes, 7c1e09aa)</code>
+Commit: <code>4f62ddf814e3</code>
+From: <code>infra on build-1</code>
+Version 1c72a200</div></div><div class="slack"><div class="bubble slack"><p>❌ Approved by Ada at 17:04 UTC. Failed after 41 s (exit 1).</p><h4>Replace the api server</h4><p>Runs: terraform apply tfplan</p><pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre><p>Also pinned: tfplan (48,213 bytes, 7c1e09aa)<br>Commit: 4f62ddf814e3<br>From: infra on build-1<br>Version 1c72a200</p></div></div></article>
+<article><h2>Changed after the tap</h2><p>Relay reads the files again before it runs anything.</p><div class="telegram"><div class="bubble">⚠️ <b>Approved by Ada at 17:04 UTC, but the content changed afterwards. Nothing ran.</b>
+
+<b>Replace the api server</b>
+Runs: <code>terraform apply tfplan</code>
+
+<pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre>
+Also pinned: <code>tfplan (48,213 bytes, 7c1e09aa)</code>
+Commit: <code>4f62ddf814e3</code>
+From: <code>infra on build-1</code>
+Version 1c72a200
+⚠️ <code>plan.txt</code> changed after it was approved.</div></div><div class="slack"><div class="bubble slack"><p>⚠️ Approved by Ada at 17:04 UTC, but the content changed afterwards. Nothing ran.</p><h4>Replace the api server</h4><p>Runs: terraform apply tfplan</p><pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre><p>Also pinned: tfplan (48,213 bytes, 7c1e09aa)<br>Commit: 4f62ddf814e3<br>From: infra on build-1<br>Version 1c72a200</p><p>⚠️ plan.txt changed after it was approved.</p></div></div></article>
+<article><h2>Denied with a note</h2><p>Reply to the card to say why. A reply never decides.</p><div class="telegram"><div class="bubble">⛔ <b>Denied by Ada at 17:04 UTC. Nothing ran.</b>
+
+<b>Replace the api server</b>
+Runs: <code>terraform apply tfplan</code>
+
+<pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre>
+Also pinned: <code>tfplan (48,213 bytes, 7c1e09aa)</code>
+Commit: <code>4f62ddf814e3</code>
+From: <code>infra on build-1</code>
+Version 1c72a200
+Note from Ada: <code>Wait for the migration to finish.</code></div></div><div class="slack"><div class="bubble slack"><p>⛔ Denied by Ada at 17:04 UTC. Nothing ran.</p><h4>Replace the api server</h4><p>Runs: terraform apply tfplan</p><pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre><p>Also pinned: tfplan (48,213 bytes, 7c1e09aa)<br>Commit: 4f62ddf814e3<br>From: infra on build-1<br>Version 1c72a200<br>Note from Ada: Wait for the migration to finish.</p></div></div></article>
+<article><h2>Replaced</h2><p>New content voids the old card.</p><div class="telegram"><div class="bubble">🔁 <b>Replaced. The content changed, so a newer card is waiting.</b>
+
+<b>Replace the api server</b>
+Runs: <code>terraform apply tfplan</code>
+
+<pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre>
+Also pinned: <code>tfplan (48,213 bytes, 7c1e09aa)</code>
+Commit: <code>4f62ddf814e3</code>
+From: <code>infra on build-1</code>
+Version 1c72a200</div></div><div class="slack"><div class="bubble slack"><p>🔁 Replaced. The content changed, so a newer card is waiting.</p><h4>Replace the api server</h4><p>Runs: terraform apply tfplan</p><pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre><p>Also pinned: tfplan (48,213 bytes, 7c1e09aa)<br>Commit: 4f62ddf814e3<br>From: infra on build-1<br>Version 1c72a200</p></div></div></article>
+<article><h2>Expired</h2><p>No answer means no.</p><div class="telegram"><div class="bubble">⌛ <b>Expired at 17:30 UTC. Nothing ran.</b>
+
+<b>Replace the api server</b>
+Runs: <code>terraform apply tfplan</code>
+
+<pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre>
+Also pinned: <code>tfplan (48,213 bytes, 7c1e09aa)</code>
+Commit: <code>4f62ddf814e3</code>
+From: <code>infra on build-1</code>
+Version 1c72a200</div></div><div class="slack"><div class="bubble slack"><p>⌛ Expired at 17:30 UTC. Nothing ran.</p><h4>Replace the api server</h4><p>Runs: terraform apply tfplan</p><pre>--- plan.txt
+Terraform will perform the following actions:
+
+  # aws_instance.api must be replaced
+-/+ resource &quot;aws_instance&quot; &quot;api&quot; {
+      ~ ami           = &quot;ami-0a1b&quot; -&gt; &quot;ami-0c2d&quot;
+        instance_type = &quot;m7g.large&quot;
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</pre><p>Also pinned: tfplan (48,213 bytes, 7c1e09aa)<br>Commit: 4f62ddf814e3<br>From: infra on build-1<br>Version 1c72a200</p></div></div></article>
+<article><h2>Pick one</h2><p>ask prints the chosen value for your script.</p><div class="telegram"><div class="bubble">🟡 <b>Waiting for your decision</b>
+
+<b>Which region goes first?</b>
+
+<pre>Both regions passed the canary.</pre>
+From: <code>infra on build-1</code>
+Version 4ca4e1d2 · expires at 17:30 UTC, in 30 min</div><div class="buttons telegram stack"><span class="plain">us-east-1</span><span class="plain">eu-west-1</span><span class="no">None of these</span></div></div><div class="slack"><div class="bubble slack"><p>🟡 Waiting for your decision</p><h4>Which region goes first?</h4><pre>Both regions passed the canary.</pre><p>From: infra on build-1<br>Version 4ca4e1d2 · expires at 17:30 UTC, in 30 min</p></div><div class="buttons slack stack"><span class="plain">us-east-1</span><span class="plain">eu-west-1</span><span class="no">None of these</span></div></div></article>
+<article><h2>Claude Code prompt</h2><p>The whole tool call, before Claude makes it.</p><div class="telegram"><div class="bubble">🟡 <b>Waiting for your decision</b>
+
+<b>Claude wants to run a command</b>
+
+<pre>git push origin main
+
+Claude says: Publish the fix
+
+dangerouslyDisableSandbox: true</pre>
+From: <code>Claude Code in api on build-1</code>
+Version b1f2689b · expires at 17:30 UTC, in 30 min</div><div class="buttons telegram"><span class="yes">Approve b1f2689b</span><span class="no">Deny</span></div></div><div class="slack"><div class="bubble slack"><p>🟡 Waiting for your decision</p><h4>Claude wants to run a command</h4><pre>git push origin main
+
+Claude says: Publish the fix
+
+dangerouslyDisableSandbox: true</pre><p>From: Claude Code in api on build-1<br>Version b1f2689b · expires at 17:30 UTC, in 30 min</p></div><div class="buttons slack"><span class="yes">Approve b1f2689b</span><span class="no">Deny</span></div></div></article>
+<article><h2>Smithers run</h2><p>A waiting gate, with what it grants.</p><div class="telegram"><div class="bubble">🟡 <b>Waiting for your decision</b>
+
+<b>Ship v1.4.0?</b>
+
+<pre>Flow: release
+Run: run-17
+Grants: proc:spawn:*, net:connect:*
+Lasts for: run</pre>
+From: <code>api on build-1</code>
+Version 226fb030 · expires at 17:30 UTC, in 30 min</div><div class="buttons telegram"><span class="yes">Approve 226fb030</span><span class="no">Deny</span></div></div><div class="slack"><div class="bubble slack"><p>🟡 Waiting for your decision</p><h4>Ship v1.4.0?</h4><pre>Flow: release
+Run: run-17
+Grants: proc:spawn:*, net:connect:*
+Lasts for: run</pre><p>From: api on build-1<br>Version 226fb030 · expires at 17:30 UTC, in 30 min</p></div><div class="buttons slack"><span class="yes">Approve 226fb030</span><span class="no">Deny</span></div></div></article>
+<article><h2>Something hidden</h2><p>Invisible characters and secrets are pointed out.</p><div class="telegram"><div class="bubble">🟡 <b>Waiting for your decision</b>
+
+<b>Clean the cache</b>
+Runs: <code>./clean.sh</code>
+
+<pre>rm -rf ./cache⟨U+202E⟩/ohce
+TOKEN=[hidden: GitHub token]</pre>
+From: <code>infra on build-1</code>
+Version a68b9210 · expires at 17:30 UTC, in 30 min
+⚠️ 1 hidden character is shown as ⟨U+…⟩. They can make text read differently from what runs.
+⚠️ 1 secret-looking value is masked here.</div><div class="buttons telegram"><span class="yes">Approve a68b9210</span><span class="no">Deny</span></div></div><div class="slack"><div class="bubble slack"><p>🟡 Waiting for your decision</p><h4>Clean the cache</h4><p>Runs: ./clean.sh</p><pre>rm -rf ./cache⟨U+202E⟩/ohce
+TOKEN=[hidden: GitHub token]</pre><p>From: infra on build-1<br>Version a68b9210 · expires at 17:30 UTC, in 30 min</p><p>⚠️ 1 hidden character is shown as ⟨U+…⟩. They can make text read differently from what runs.</p><p>⚠️ 1 secret-looking value is masked here.</p></div><div class="buttons slack"><span class="yes">Approve a68b9210</span><span class="no">Deny</span></div></div></article></section></main></html>

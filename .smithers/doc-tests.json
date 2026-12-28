@@ -3,5 +3,8 @@
     "src/commands/help.test.ts",
     "src/commands/init.test.ts",
     "src/commands/logDisplay.test.ts"
+  ],
+  "relay/README.md": [
+    "relay/test/readme.test.ts"
   ]
 }

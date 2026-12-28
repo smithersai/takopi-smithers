@@ -15,6 +15,10 @@ Run a Smithers workflow in your repository and check its progress from Telegram 
 
 If you work alone or on a small team, you can leave a workflow running for hours and follow it from your phone. Start with a small project to see how the supervisor reports progress.
 
+## Approve from chat
+
+[Workroom Relay](relay/README.md) lives in this repository too. It sends a waiting script, Claude Code prompt or Smithers approval to Telegram or Slack, where one tap decides it for exactly the version you read. It works on its own and needs only Node.js.
+
 ## Quick Start
 
 ```bash

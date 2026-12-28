@@ -56,3 +56,29 @@ jobs:
 
       - name: Run integration tests
         run: RUN_INTEGRATION=1 bun test src/integration.test.ts
+
+  relay:
+    name: Workroom Relay (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.19.0', '24']
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check types, tests and build
+        run: npm run check

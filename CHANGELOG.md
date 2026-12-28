@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Workroom Relay, in `relay/`: approve a waiting script, Claude Code prompt or Smithers run from Telegram or Slack, once, for exactly the version you read.
+
 ### Fixed
 - Workflow input must be a TOML table when supplied. Wrap a scalar or array under the key your workflow expects before upgrading.
 - Telegram delivery and auto-heal now record outcomes and timing without copying raw transport errors, messages or agent output into supervisor logs. Dry runs omit recipients and message previews.
