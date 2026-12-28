@@ -1,18 +1,25 @@
-import { test, expect, beforeEach, afterEach, describe } from 'bun:test';
+import { test, expect, beforeEach, afterEach, describe, spyOn, vi } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import type { Subprocess } from 'bun';
 import { Supervisor } from './supervisor';
 import type { Config } from './config';
 import * as fs from 'node:fs';
-import * as path from 'node:path';
+import * as autoheal from './autoheal';
+import { getWorkflowProgress } from './db';
+import { enterTestDirectory } from '../../tests/temp-directory';
+
+// The supervisor writes logs relative to the working directory.
+let cleanup: () => void;
+beforeEach(() => { cleanup = enterTestDirectory(); });
+afterEach(() => cleanup());
 
 // Helper to create a test config
 function createTestConfig(overrides?: Partial<Config>): Config {
   return {
     version: 1,
     workflow: {
-      script: '.smithers/workflow.tsx',
-      db: '.smithers/workflow.db',
+      script: 'workflow.tsx',
+      db: 'workflow.db',
     },
     updates: {
       enabled: false,
@@ -39,17 +46,13 @@ function createTestConfig(overrides?: Partial<Config>): Config {
 }
 
 describe('supervisor heartbeat decisions', () => {
-  let dir: string;
   let db: Database;
   let supervisor: Supervisor;
   let kills: number;
   let notifications: number;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join('/tmp', 'supervisor-health-'));
-    const config = createTestConfig({
-      workflow: { script: 'unused.tsx', db: path.join(dir, 'workflow.db') },
-    });
+    const config = createTestConfig();
     config.health.heartbeat_key = "worker's pulse";
     db = new Database(config.workflow.db);
     db.run('CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT)');
@@ -62,7 +65,6 @@ describe('supervisor heartbeat decisions', () => {
 
   afterEach(() => {
     db.close();
-    fs.rmSync(dir, { recursive: true, force: true });
   });
 
   test('uses the configured key even if the default heartbeat is stale', async () => {
@@ -98,230 +100,123 @@ describe('supervisor heartbeat decisions', () => {
 });
 
 describe('Supervisor file watcher', () => {
-  let testDir: string;
-  let testWorkflowPath: string;
+  let supervisor: Supervisor;
+  let listener: fs.WatchListener<string>;
+  let actions: string[];
+  let pending: Promise<void>[];
 
   beforeEach(async () => {
-    // Create temp directory for testing
-    testDir = await fs.promises.mkdtemp(path.join('/tmp', 'supervisor-test-'));
-    testWorkflowPath = path.join(testDir, 'workflow.tsx');
+    const config = createTestConfig();
+    await Bun.write(config.workflow.script, '// watched file');
+    actions = [];
+    pending = [];
+    supervisor = new Supervisor(config, true);
+    supervisor['smithersProc'] = {
+      exitCode: null,
+      kill() { actions.push('kill'); },
+      exited: Promise.resolve(0),
+    } as Subprocess;
+    // Even in dry-run mode, start() would launch an actual workflow.
+    supervisor['startSmithers'] = async () => { actions.push('start'); };
+    supervisor['sendFileChangeNotification'] = async () => { actions.push('notify'); };
 
-    // Write initial workflow file
-    await Bun.write(testWorkflowPath, '// Initial workflow\nexport default () => {};');
-  });
-
-  afterEach(async () => {
-    // Cleanup temp directory
-    try {
-      await fs.promises.rm(testDir, { recursive: true, force: true });
-    } catch {
-      // Ignore cleanup errors
-    }
-  });
-
-  test('file watcher starts successfully', async () => {
-    const config = createTestConfig({
-      workflow: {
-        script: testWorkflowPath,
-        db: path.join(testDir, 'workflow.db'),
-      },
+    vi.useFakeTimers();
+    using watch = spyOn(fs, 'watch').mockImplementation((...args: unknown[]) => {
+      listener = args.at(-1) as fs.WatchListener<string>;
+      return { close() { actions.push('close'); } } as fs.FSWatcher;
     });
-
-    const supervisor = new Supervisor(config, true);
-
-    // Start supervisor (which starts file watcher)
-    await supervisor.start();
-
-    // Cleanup
-    await supervisor.stop();
-
-    // Test passes if no errors are thrown
-    expect(true).toBe(true);
+    await supervisor['startWorkflowWatcher']();
+    expect(watch).toHaveBeenCalledWith(config.workflow.script, { persistent: true }, expect.any(Function));
   });
 
-  test('file change triggers debounced restart', async () => {
-    const config = createTestConfig({
-      workflow: {
-        script: testWorkflowPath,
-        db: path.join(testDir, 'workflow.db'),
-      },
-    });
+  afterEach(() => { vi.useRealTimers(); });
 
-    const supervisor = new Supervisor(config, true);
-    await supervisor.start();
+  async function emit(event: fs.WatchEventType = 'change') {
+    // Bun advances the clock synchronously. Collect the async handlers so each
+    // tick can also wait for file checks, logging and restart effects to finish.
+    const timers: { setTimeout(callback: () => Promise<void>, ms: number): Timer } = globalThis;
+    const schedule = globalThis.setTimeout;
+    using _timer = spyOn(timers, 'setTimeout').mockImplementation((callback, ms) =>
+      schedule(() => pending.push(callback()), ms)
+    );
+    await listener(event, 'workflow.tsx');
+  }
 
-    // Wait for watcher to be ready
-    await new Promise(resolve => setTimeout(resolve, 100));
+  async function advance(ms: number) {
+    vi.advanceTimersByTime(ms);
+    await Promise.all(pending.splice(0));
+  }
 
-    // Modify the file
-    await Bun.write(testWorkflowPath, '// Modified workflow\nexport default () => {};');
-
-    // Wait for debounce (1000ms) + a bit extra
-    await new Promise(resolve => setTimeout(resolve, 1200));
-
-    // Cleanup
-    await supervisor.stop();
-
-    // Test passes if no errors are thrown during the restart
-    expect(true).toBe(true);
+  test('restarts and notifies once after a full second of quiet', async () => {
+    await emit();
+    await advance(999);
+    expect(actions).toEqual([]);
+    await advance(1);
+    expect(actions).toEqual(['kill', 'start', 'notify']);
   });
 
-  test('rapid successive changes only trigger one restart after debounce', async () => {
-    const config = createTestConfig({
-      workflow: {
-        script: testWorkflowPath,
-        db: path.join(testDir, 'workflow.db'),
-      },
-    });
-
-    const supervisor = new Supervisor(config, true);
-    await supervisor.start();
-
-    // Wait for watcher to be ready
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    // Make multiple rapid changes
-    await Bun.write(testWorkflowPath, '// Change 1\nexport default () => {};');
-    await new Promise(resolve => setTimeout(resolve, 200));
-
-    await Bun.write(testWorkflowPath, '// Change 2\nexport default () => {};');
-    await new Promise(resolve => setTimeout(resolve, 200));
-
-    await Bun.write(testWorkflowPath, '// Change 3\nexport default () => {};');
-
-    // Wait for final debounce (1000ms) + a bit extra
-    await new Promise(resolve => setTimeout(resolve, 1200));
-
-    // Cleanup
-    await supervisor.stop();
-
-    // Test passes if only one restart happens (no errors thrown)
-    expect(true).toBe(true);
+  test('each edit postpones the single restart until the last deadline', async () => {
+    await emit();
+    await advance(200);
+    await emit();
+    await advance(200);
+    await emit();
+    await advance(999);
+    expect(actions).toEqual([]);
+    await advance(1);
+    expect(actions).toEqual(['kill', 'start', 'notify']);
+    await advance(1000);
+    expect(actions).toEqual(['kill', 'start', 'notify']);
   });
 
-  test('watcher cleanup on supervisor stop', async () => {
-    const config = createTestConfig({
-      workflow: {
-        script: testWorkflowPath,
-        db: path.join(testDir, 'workflow.db'),
-      },
-    });
-
-    const supervisor = new Supervisor(config, true);
-    await supervisor.start();
-
-    // Wait for watcher to be ready
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    // Stop supervisor (should cleanup watcher)
+  test('stopping closes the watcher and cancels a pending restart', async () => {
+    await emit();
+    await advance(500);
     await supervisor.stop();
-
-    // Modify file after stop - should not trigger anything
-    await Bun.write(testWorkflowPath, '// Modified after stop\nexport default () => {};');
-
-    // Wait a bit
-    await new Promise(resolve => setTimeout(resolve, 1200));
-
-    // Test passes if no errors are thrown
-    expect(true).toBe(true);
+    await advance(1000);
+    expect(actions).toEqual(['close', 'kill']);
   });
 
-  test('file deletion is handled gracefully', async () => {
-    const config = createTestConfig({
-      workflow: {
-        script: testWorkflowPath,
-        db: path.join(testDir, 'workflow.db'),
-      },
-    });
-
-    const supervisor = new Supervisor(config, true);
-    await supervisor.start();
-
-    // Wait for watcher to be ready
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    // Delete the file
-    await fs.promises.unlink(testWorkflowPath);
-
-    // Wait for debounce + a bit extra
-    await new Promise(resolve => setTimeout(resolve, 1200));
-
-    // Cleanup
-    await supervisor.stop();
-
-    // Test passes if supervisor continues running despite file deletion
-    expect(true).toBe(true);
+  test('deleting the script leaves the running process alone', async () => {
+    await fs.promises.unlink('workflow.tsx');
+    await emit('rename');
+    await advance(1000);
+    expect(actions).toEqual([]);
   });
 
-  test('restart does not reset restart attempt counters', async () => {
-    const config = createTestConfig({
-      workflow: {
-        script: testWorkflowPath,
-        db: path.join(testDir, 'workflow.db'),
-      },
-    });
-
-    const supervisor = new Supervisor(config, true);
-
-    // Access private field for testing via type assertion
-    const supervisorAny = supervisor as any;
-
-    // Set some restart attempts
-    supervisorAny.restartAttempts = 5;
-    supervisorAny.autoHealAttempts = 2;
-
-    await supervisor.start();
-
-    // Wait for watcher to be ready
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    // Modify the file to trigger restart
-    await Bun.write(testWorkflowPath, '// Modified workflow\nexport default () => {};');
-
-    // Wait for debounce + restart
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
-    // Verify counters were reset (file changes are intentional, not crashes)
-    expect(supervisorAny.restartAttempts).toBe(0);
-    expect(supervisorAny.autoHealAttempts).toBe(0);
-
-    // Cleanup
-    await supervisor.stop();
+  test('a file-triggered restart resets both attempt counters', async () => {
+    supervisor['restartAttempts'] = 5;
+    supervisor['autoHealAttempts'] = 2;
+    await emit();
+    await advance(1000);
+    expect(actions).toEqual(['kill', 'start', 'notify']);
+    expect(supervisor['restartAttempts']).toBe(0);
+    expect(supervisor['autoHealAttempts']).toBe(0);
   });
 });
 
-test('supervisor auto-heal attempt tracking', async () => {
-  const config: Config = {
-    version: 1,
-    workflow: {
-      script: '.smithers/workflow.tsx',
-      db: '.smithers/workflow.db',
-    },
-    updates: {
-      enabled: false,
-      interval_seconds: 600,
-    },
-    health: {
-      heartbeat_key: 'supervisor.heartbeat',
-      heartbeat_write_interval_seconds: 30,
-      hang_threshold_seconds: 300,
-      restart_backoff_seconds: [5, 30, 120, 600],
-      max_restart_attempts: 20,
-    },
-    telegram: {
-      bot_token: '',
-      chat_id: 0,
-    },
-    autoheal: {
-      enabled: true,
-      engine: 'claude',
-      max_attempts: 3,
-    },
-  };
+test('failed auto-heals are recorded and stop at the configured limit', async () => {
+  const config = createTestConfig({
+    autoheal: { enabled: true, engine: 'claude', max_attempts: 2 },
+  });
+  config.health.max_restart_attempts = 0;
+  const db = new Database(config.workflow.db);
+  db.run('CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT)');
+  db.close();
 
-  const _supervisor = new Supervisor(config, true);
+  const supervisor = new Supervisor(config, true);
+  const notifications: boolean[] = [];
+  supervisor['sendAutoHealNotification'] = async success => { notifications.push(success); };
+  using heal = spyOn(autoheal, 'attemptAutoHeal').mockResolvedValue(false);
+  using spawn = spyOn(Bun, 'spawn').mockImplementation(() => {
+    throw new Error('unexpected subprocess');
+  });
 
-  // Verify auto-heal is enabled in config
-  expect(config.autoheal.enabled).toBe(true);
-  expect(config.autoheal.max_attempts).toBe(3);
+  for (const count of [1, 2, 2]) {
+    await supervisor['handleSmithersExit'](1, null, 0);
+    expect(heal).toHaveBeenCalledTimes(count);
+    expect(getWorkflowProgress(config.workflow.db).autoheals).toBe(count);
+  }
+  expect(notifications).toEqual([false, false]);
+  expect(spawn).not.toHaveBeenCalled();
 });
