@@ -1,0 +1,30 @@
+name: Relay on macOS
+
+# Started by hand. Hosted macOS runners can take longer than GitHub waits for one, and that must not turn main red.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  relay:
+    name: Workroom Relay (macOS, Node 24)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check types, tests and build
+        run: npm run check
