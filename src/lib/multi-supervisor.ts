@@ -169,7 +169,7 @@ export class MultiSupervisor {
           continue;
         }
 
-        const state = queryWorkflowState(config.workflow.db);
+        const state = queryWorkflowState(config.workflow.db, config.health.heartbeat_key);
         const heartbeatOk = state.heartbeat
           ? !isHeartbeatStale(state.heartbeat, config.health.hang_threshold_seconds)
           : false;
@@ -223,7 +223,7 @@ export class MultiSupervisor {
       };
     }
 
-    const state = queryWorkflowState(config.workflow.db);
+    const state = queryWorkflowState(config.workflow.db, config.health.heartbeat_key);
     const heartbeatOk = state.heartbeat
       ? !isHeartbeatStale(state.heartbeat, config.health.hang_threshold_seconds)
       : false;

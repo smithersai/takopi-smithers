@@ -64,6 +64,8 @@ This document describes the internal architecture, process model, and state mana
 
 ## State Keys Contract
 
+Set `health.heartbeat_key` to the key your workflow writes. The default is `supervisor.heartbeat`. The supervisor gives each new process a full `hang_threshold_seconds` to write its first heartbeat, even after a restart. After that window, a missing, invalid or stale heartbeat triggers recovery unless the workflow is paused.
+
 The supervisor and workflow communicate via SQLite state keys:
 
 | Key                      | Type      | Description                                    | Writer   | Reader     |

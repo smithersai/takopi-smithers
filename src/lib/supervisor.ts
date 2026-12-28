@@ -23,6 +23,7 @@ export class Supervisor {
   private isStopping = false;
   private suppressNextSmithersExit = false;
   private smithersGeneration = 0;
+  private smithersStartedAt = 0;
   private startTime: number = 0;
 
   constructor(config: Config, dryRun: boolean = false) {
@@ -151,6 +152,8 @@ export class Supervisor {
       }
     );
 
+    this.smithersStartedAt = Date.now();
+    this.isHandlingHang = false;
     await log(`Smithers started with PID ${this.smithersProc.pid}`);
   }
 
@@ -170,6 +173,8 @@ export class Supervisor {
       // Reset the hang flag now that the process has exited
       this.isHandlingHang = false;
     }
+
+    if (this.isPaused()) return;
 
     // Check if we should attempt auto-heal
     const shouldAutoHeal =
@@ -375,7 +380,7 @@ export class Supervisor {
       if (!credentials) return;
 
       const lastHeartbeat = state.heartbeat || 'never';
-      const message = `⚠️ **Workflow Hang Detected**\n\nThe workflow heartbeat is stale.\n\nLast heartbeat: \`${lastHeartbeat}\`\nThreshold: ${this.config.health.hang_threshold_seconds}s\n\nKilling hung process and restarting...`;
+      const message = `⚠️ **Workflow Hang Detected**\n\nThe workflow heartbeat is stale.\n\nLast heartbeat: \`${lastHeartbeat}\`\nThreshold: ${this.config.health.hang_threshold_seconds}s\n\nSent the hung process a termination signal.`;
 
       await sendTelegramMessage(
         credentials.botToken,
@@ -408,38 +413,31 @@ export class Supervisor {
   }
 
   private async performHealthCheck(): Promise<void> {
-    // Check if Smithers process is running
-    if (this.smithersProc?.exitCode !== null) {
+    if (this.isStopping || this.isHandlingHang || this.isPaused()) return;
+
+    const proc = this.smithersProc;
+    if (!proc || proc.exitCode !== null) {
       await log("Health check: Smithers process is not running", "warn");
       return;
     }
 
-    // Check heartbeat staleness
+    // A new child can inherit a stale heartbeat or have no first heartbeat yet.
+    const { heartbeat_key, hang_threshold_seconds } = this.config.health;
+    if (Date.now() - this.smithersStartedAt <= hang_threshold_seconds * 1000) return;
+
     try {
-      const state = queryWorkflowState(this.config.workflow.db);
-      const stale = isHeartbeatStale(
-        state.heartbeat,
-        this.config.health.hang_threshold_seconds
+      const state = queryWorkflowState(this.config.workflow.db, heartbeat_key);
+      if (!isHeartbeatStale(state.heartbeat, hang_threshold_seconds)) return;
+
+      // Act on the checked child before yielding to logging or Telegram. A
+      // manual restart during either await must never target the replacement.
+      proc.kill();
+      this.isHandlingHang = true;
+      await log(
+        `Health check: Heartbeat is stale (threshold: ${hang_threshold_seconds}s). Killing hung process...`,
+        "error"
       );
-
-      if (stale && !this.isHandlingHang) {
-        await log(
-          `Health check: Heartbeat is stale (threshold: ${this.config.health.hang_threshold_seconds}s). Killing hung process...`,
-          "error"
-        );
-
-        // Set flag to prevent duplicate hang handling
-        this.isHandlingHang = true;
-
-        // Send notification about hang detection
-        await this.sendHangNotification(state);
-
-        // Kill the hung process (handleSmithersExit will be called automatically via onExit)
-        if (this.smithersProc && this.smithersProc.exitCode === null) {
-          this.smithersProc.kill();
-          await log('Hung Smithers process killed');
-        }
-      }
+      await this.sendHangNotification(state);
     } catch (error) {
       await log(`Health check failed: ${error}`, "error");
     }
@@ -449,7 +447,7 @@ export class Supervisor {
     await log("Sending status update...");
 
     try {
-      const state = queryWorkflowState(this.config.workflow.db);
+      const state = queryWorkflowState(this.config.workflow.db, this.config.health.heartbeat_key);
       const credentials = await getTelegramCredentials(this.config);
 
       if (!credentials) {

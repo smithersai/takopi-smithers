@@ -1,4 +1,6 @@
 import { test, expect, beforeEach, afterEach, describe } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import type { Subprocess } from 'bun';
 import { Supervisor } from './supervisor';
 import type { Config } from './config';
 import * as fs from 'node:fs';
@@ -35,6 +37,65 @@ function createTestConfig(overrides?: Partial<Config>): Config {
     ...overrides,
   };
 }
+
+describe('supervisor heartbeat decisions', () => {
+  let dir: string;
+  let db: Database;
+  let supervisor: Supervisor;
+  let kills: number;
+  let notifications: number;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join('/tmp', 'supervisor-health-'));
+    const config = createTestConfig({
+      workflow: { script: 'unused.tsx', db: path.join(dir, 'workflow.db') },
+    });
+    config.health.heartbeat_key = "worker's pulse";
+    db = new Database(config.workflow.db);
+    db.run('CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT)');
+    db.run("INSERT INTO state VALUES ('supervisor.heartbeat', '2000-01-01')");
+    supervisor = new Supervisor(config, true);
+    kills = notifications = 0;
+    supervisor['smithersProc'] = { exitCode: null, kill() { kills++; } } as Subprocess;
+    supervisor['sendHangNotification'] = async () => { notifications++; };
+  });
+
+  afterEach(() => {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('uses the configured key even if the default heartbeat is stale', async () => {
+    db.run('INSERT INTO state VALUES (?, ?)', ["worker's pulse", new Date().toISOString()]);
+    await supervisor['performHealthCheck']();
+    expect([kills, notifications]).toEqual([0, 0]);
+  });
+
+  test('allows a new child time to publish its first heartbeat', async () => {
+    supervisor['smithersStartedAt'] = Date.now();
+    await supervisor['performHealthCheck']();
+    expect([kills, notifications]).toEqual([0, 0]);
+  });
+
+  test('suspends hang handling while paused and acts once after resume', async () => {
+    db.run("INSERT INTO state VALUES ('supervisor.paused', 'true')");
+    await supervisor['performHealthCheck']();
+    expect([kills, notifications]).toEqual([0, 0]);
+    db.run("UPDATE state SET value = 'false' WHERE key = 'supervisor.paused'");
+    await supervisor['performHealthCheck']();
+    await supervisor['performHealthCheck']();
+    expect([kills, notifications]).toEqual([1, 1]);
+  });
+
+  test('a restart during notification cannot kill the replacement', async () => {
+    let replacementKills = 0;
+    supervisor['sendHangNotification'] = async () => {
+      supervisor['smithersProc'] = { exitCode: null, kill() { replacementKills++; } } as Subprocess;
+    };
+    await supervisor['performHealthCheck']();
+    expect([kills, replacementKills]).toEqual([1, 0]);
+  });
+});
 
 describe('Supervisor file watcher', () => {
   let testDir: string;

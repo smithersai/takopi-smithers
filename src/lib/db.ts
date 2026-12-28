@@ -8,7 +8,7 @@ export interface WorkflowState {
   last_error: string | null;
 }
 
-export function queryWorkflowState(dbPath: string): WorkflowState {
+export function queryWorkflowState(dbPath: string, heartbeatKey = "supervisor.heartbeat"): WorkflowState {
   if (!fs.existsSync(dbPath)) {
     return {
       status: null,
@@ -23,11 +23,11 @@ export function queryWorkflowState(dbPath: string): WorkflowState {
   try {
     // Query all supervisor state keys
     const rows = db
-      .query<{ key: string; value: string }, []>(
+      .query<{ key: string; value: string }, [string]>(
         `SELECT key, value FROM state
-         WHERE key IN ('supervisor.status', 'supervisor.summary', 'supervisor.heartbeat', 'supervisor.last_error')`
+         WHERE key IN ('supervisor.status', 'supervisor.summary', ?, 'supervisor.last_error')`
       )
-      .all();
+      .all(heartbeatKey);
 
     const state: WorkflowState = {
       status: null,
@@ -39,7 +39,7 @@ export function queryWorkflowState(dbPath: string): WorkflowState {
     for (const row of rows) {
       if (row.key === "supervisor.status") state.status = row.value;
       if (row.key === "supervisor.summary") state.summary = row.value;
-      if (row.key === "supervisor.heartbeat") state.heartbeat = row.value;
+      if (row.key === heartbeatKey) state.heartbeat = row.value;
       if (row.key === "supervisor.last_error") state.last_error = row.value;
     }
 
@@ -70,8 +70,8 @@ export function isHeartbeatStale(
   }
 }
 
-export function getHeartbeatAge(dbPath: string): number | null {
-  const state = queryWorkflowState(dbPath);
+export function getHeartbeatAge(dbPath: string, heartbeatKey?: string): number | null {
+  const state = queryWorkflowState(dbPath, heartbeatKey);
   if (!state.heartbeat) return null;
 
   try {

@@ -111,8 +111,8 @@ async function statusAllWorktrees(json: boolean): Promise<void> {
         continue;
       }
 
-      const state = queryWorkflowState(config.workflow.db);
-      const heartbeatAge = getHeartbeatAge(config.workflow.db);
+      const state = queryWorkflowState(config.workflow.db, config.health.heartbeat_key);
+      const heartbeatAge = getHeartbeatAge(config.workflow.db, config.health.heartbeat_key);
       const heartbeatOk = state.heartbeat
         ? !isHeartbeatStale(state.heartbeat, config.health.hang_threshold_seconds)
         : false;
@@ -188,7 +188,7 @@ export async function status(options: StatusOptions = {}): Promise<void> {
     const config = options.worktree
       ? await loadWorktreeConfig(options.worktree)
       : await loadConfig();
-    const state = queryWorkflowState(config.workflow.db);
+    const state = queryWorkflowState(config.workflow.db, config.health.heartbeat_key);
     const pidPath = getPidFilePath(config);
     const pid = readPidFile(pidPath);
     const progress = getWorkflowProgress(config.workflow.db);
@@ -198,7 +198,7 @@ export async function status(options: StatusOptions = {}): Promise<void> {
       config.health.hang_threshold_seconds
     );
 
-    const heartbeatAge = getHeartbeatAge(config.workflow.db);
+    const heartbeatAge = getHeartbeatAge(config.workflow.db, config.health.heartbeat_key);
     const supervisorRunning = isProcessRunning(pid);
 
     // Calculate uptime from supervisor start

@@ -59,7 +59,7 @@ export async function captureAutoHealContext(
 
   // Query DB state
   const dbPath = config.workflow.db;
-  const dbState = queryWorkflowState(dbPath);
+  const dbState = queryWorkflowState(dbPath, config.health.heartbeat_key);
 
   return {
     exitCode,
