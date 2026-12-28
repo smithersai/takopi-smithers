@@ -41,6 +41,7 @@ class FakeSlack {
         Object.assign(m, body, { edits: m.edits + 1 })
         return reply({ ok: true, ts: body.ts })
       }
+      if (method === 'auth.test') return reply({ ok: true, user: 'relay', team: 'Analytical Engines' })
       if (method === 'users.info') return reply({ ok: true, user: { real_name: 'Ada Lovelace', name: 'ada' } })
       if (method === 'chat.postEphemeral') { this.ephemerals.push(body); return reply({ ok: true }) }
       if (method === 'files.getUploadURLExternal') return reply({ ok: true, upload_url: `${this.url}/upload`, file_id: 'F1' })
@@ -207,6 +208,17 @@ test('init stops with a reason when its input ends early', async () => {
   assert.equal(await r.done, 2)
   assert.match(r.err(), /Setup stopped before it had an answer\. Nothing was saved\./)
   assert.equal(existsSync(join(ws.dir, 'state', 'config.json')), false)
+})
+
+test('doctor checks both Slack tokens', async () => {
+  const good = go('doctor')
+  assert.equal(await good.done, 0, good.err())
+  assert.match(good.err(), /relay in Analytical Engines, channel C1[\s\S]*Ready\./)
+  env.WORKROOM_RELAY_SLACK_APP_TOKEN = 'xapp-old'
+  const bad = go('doctor')
+  assert.equal(await bad.done, 69)
+  assert.match(bad.err(), /Slack rejected a token/)
+  assert.doesNotMatch(bad.err(), /Ready|xapp-old/)
 })
 
 test('long text is uploaded in full before the card is posted', async () => {

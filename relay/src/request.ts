@@ -1,8 +1,8 @@
 // Turns command-line input into the exact thing under review, and checks later that it is still the same thing.
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { lstatSync, readFileSync, readlinkSync, statSync } from 'node:fs'
 import { hostname } from 'node:os'
-import { basename } from 'node:path'
+import { basename, isAbsolute, resolve } from 'node:path'
 import { digestOf, sha256, type Subject, type SubjectFile } from './subject.ts'
 import { isPlain } from './text.ts'
 
@@ -47,13 +47,26 @@ function git(): Subject['git'] {
   }
   const commit = run('rev-parse', '--verify', 'HEAD^{commit}').toString().trim()
   const root = run('rev-parse', '--show-toplevel').toString().replace(/\n$/, '')
-  const changes = run('-C', root, 'diff', '--binary', '--no-ext-diff', '--no-textconv', 'HEAD')
+  const changes = run('-C', root, 'diff', '--binary', '--no-ext-diff', '--no-textconv', '--submodule=short', '--ignore-submodules=none', 'HEAD')
+  // Git reports only that a submodule is dirty, so an edit after approval would look the same as the approved one.
+  if (/^\+Subproject commit [0-9a-f]+-dirty$/m.test(changes.toString('latin1'))) throw new InputError('A submodule has uncommitted changes, and --git cannot cover those. Commit them first.')
   const untracked = run('-C', root, 'ls-files', '--others', '--exclude-standard', '-z').toString().split('\0').filter(Boolean).sort()
   if (!changes.length && !untracked.length) return { commit, dirty: null }
   const extra = untracked.map(p => {
-    try { return [p, sha256(readFileSync(`${root}/${p}`))] } catch { return [p, null] }
+    if (p.endsWith('/')) throw new InputError(`${p} is a separate Git repository inside this one, and --git cannot cover it. Add it to .gitignore, or leave out --git and pin its files with --pin.`)
+    try {
+      const at = `${root}/${p}`, s = lstatSync(at)
+      return s.isSymbolicLink() ? [p, 'link', readlinkSync(at)] : [p, s.mode & 0o111 ? 'executable' : 'file', sha256(readFileSync(at))]
+    } catch (error) { throw new InputError(`--git cannot read the untracked file ${p} (${(error as NodeJS.ErrnoException).code}). Fix it or add it to .gitignore.`) }
   })
   return { commit, dirty: sha256(JSON.stringify([sha256(changes), extra])) }
+}
+
+/** A command such as ./deploy.sh names a script, and the text of the command says nothing about what is in it. */
+function script(spec: Spec): string[] {
+  const path = spec.command?.[0]
+  if (!path?.includes('/') || isAbsolute(path) || !statSync(path, { throwIfNoEntry: false })?.isFile()) return []
+  return [...spec.show, ...spec.pin].some(p => resolve(p) === resolve(path)) ? [] : [path]
 }
 
 export function buildSubject(spec: Spec): Subject {
@@ -64,7 +77,7 @@ export function buildSubject(spec: Spec): Subject {
   if (new Set(spec.choices).size !== spec.choices.length || spec.choices.some(c => !c.trim() || c.length > 60)) throw new InputError('Choices must be different from each other, not empty, and at most 60 characters.')
   if (!spec.choices.every(isPlain)) throw new InputError('Choices become buttons, so they cannot hold hidden characters or secrets.')
   return {
-    title, body: spec.body, files: [...spec.show.map(p => file(p, true)), ...spec.pin.map(p => file(p, false))],
+    title, body: spec.body, files: [...spec.show.map(p => file(p, true)), ...[...spec.pin, ...script(spec)].map(p => file(p, false))],
     command: spec.command, git: spec.git ? git() : null, choices: spec.choices, external: null,
   }
 }

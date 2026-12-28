@@ -53,7 +53,7 @@ workroom-relay run "Say hello" -- echo hello
 workroom-relay run "Deploy api to production" --file CHANGES.md --git -- ./deploy.sh production
 ```
 
-`--file` shows a text file and pins its content. `--pin` pins a file without showing it. `--git` pins the current commit and any uncommitted changes. The command and its arguments are always pinned.
+`--file` shows a text file and pins its content. `--pin` pins a file without showing it. `--git` pins the current commit and any uncommitted changes, including new files. It does not see files that Git ignores, so pin a build output or an `.env` file with `--pin`. It refuses a repository with an edited submodule or another repository inside it. The command and its arguments are always pinned, and so is a local script it starts, such as `./deploy.sh`. For `sh deploy.sh` or a file that the script reads, add `--pin`.
 
 ### Ask from a script
 

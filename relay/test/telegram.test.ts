@@ -70,6 +70,23 @@ test('content that changes after the tap does not run', async () => {
   assert.match(card.text, /the content changed afterwards\. Nothing ran/)
 })
 
+test('a script that is edited after the tap does not run, even when nobody asked to pin it', async () => {
+  writeFileSync(join(ws.dir, 'deploy.sh'), '#!/bin/sh\necho reviewed > ran\n', { mode: 0o755 })
+  const same = go('run', 'Deploy', '--', './deploy.sh')
+  const first = await bot.card(/Deploy/)
+  assert.match(first.text, /Also pinned: deploy\.sh/)
+  bot.tap(first, /Approve/)
+  assert.equal(await same.done, 0, same.err())
+  bot.messages.length = 0
+  const edited = go('run', 'Deploy', '--', './deploy.sh')
+  const second = await bot.card(/Deploy/)
+  writeFileSync(join(ws.dir, 'deploy.sh'), '#!/bin/sh\necho edited > ran\n')
+  bot.tap(second, /Approve/)
+  assert.equal(await edited.done, 12)
+  assert.match(edited.err(), /deploy\.sh changed after it was approved/)
+  assert.equal(readFileSync(join(ws.dir, 'ran'), 'utf8'), 'reviewed\n')
+})
+
 test('five taps from two approvers make one decision and one run', async () => {
   env.WORKROOM_RELAY_APPROVERS = 'telegram:42,telegram:43'
   const r = deploy()
@@ -127,7 +144,7 @@ test('no answer in time runs nothing, and a late tap is refused', async () => {
 test('a killed script rejoins the same card, and a tap made while it was down counts', async () => {
   const r = deploy()
   const card = await bot.card(/Waiting/)
-  const db = new DatabaseSync(join(ws.dir, 'state', 'relay.db'))
+  const db = new DatabaseSync(join(ws.dir, 'state', 'relay.db'), { timeout: 5000 })
   await until(() => (db.prepare('SELECT count(*) AS n FROM deliveries').get() as any).n === 1)
   db.close()
   r.child.kill('SIGKILL')
@@ -343,6 +360,47 @@ test('taps still count while someone is being invited', async () => {
   assert.deepEqual(JSON.parse(readFileSync(join(ws.dir, 'state', 'config.json'), 'utf8')), { approvers: [{ id: 'telegram:42', name: 'Ada' }, { id: 'telegram:43', name: 'Grace' }], other: 1 })
 })
 
+test('serve sends a waiting Smithers run to chat, answers it once and stops cleanly', async () => {
+  const bin = join(ws.dir, 'node_modules', '.bin')
+  mkdirSync(bin, { recursive: true })
+  const waiting = { runId: 'run-1', flowId: 'deploy', question: 'Deploy api?', waits: [], approval: { target: { _tag: 'Node', runId: 'run-1', requestId: 'gate', digest: 'v1', envelope: { capabilities: [], flows: [], budget: {} } }, scope: 'run', idempotencyKey: 'k' } }
+  writeFileSync(join(ws.dir, 'waiting.json'), JSON.stringify([waiting]))
+  writeFileSync(join(bin, 'smthrs'), '#!/bin/sh\nif [ "$2" = list ]; then cat waiting.json; else echo "$2" >> answers; echo "[]" > waiting.json; echo "{}"; fi\n', { mode: 0o755 })
+  const r = go('serve', '--smithers', '.', '--every', '1s')
+  bot.tap(await bot.card(/Deploy api\?/), /Approve/)
+  await until(() => existsSync(join(ws.dir, 'answers')))
+  await until(() => bot.messages.some(m => /Deploy api\?/.test(m.text) && !m.buttons.length))
+  r.child.kill('SIGINT')
+  assert.equal(await r.done, 0, r.err())
+  assert.equal(readFileSync(join(ws.dir, 'answers'), 'utf8'), 'approve\n')
+  assert.match(r.err(), /serving Telegram for \.\. /)
+})
+
+test('serve names a Smithers failure once and keeps going', async () => {
+  const bin = join(ws.dir, 'node_modules', '.bin')
+  mkdirSync(bin, { recursive: true })
+  writeFileSync(join(bin, 'smthrs'), '#!/bin/sh\necho x >> polls; echo "no workspace here" >&2; exit 1\n', { mode: 0o755 })
+  const r = go('serve', '--smithers', '.', '--every', '1s')
+  await until(() => existsSync(join(ws.dir, 'polls')) && readFileSync(join(ws.dir, 'polls'), 'utf8').length >= 4)
+  r.child.kill('SIGTERM')
+  assert.equal(await r.done, 0)
+  assert.equal(r.err().match(/no workspace here/g)?.length, 1, r.err())
+})
+
+test('doctor reports the bot, the chat and the approvers, or what is wrong', async () => {
+  const good = go('doctor')
+  assert.equal(await good.done, 0, good.err())
+  assert.match(good.err(), /@relay_test_bot in Deploys[\s\S]*telegram:42[\s\S]*Ready\./)
+  bot.faults.push({ method: 'getWebhookInfo', status: 200, body: { ok: true, result: { url: 'https://example.com' } } })
+  const hooked = go('doctor')
+  assert.equal(await hooked.done, 69)
+  assert.match(hooked.err(), /Give Relay its own bot/)
+  for (const k of Object.keys(env)) if (k !== 'WORKROOM_RELAY_HOME') delete env[k]
+  const none = go('doctor')
+  assert.equal(await none.done, 69)
+  assert.match(none.err(), /Not connected\. .*Run workroom-relay init/)
+})
+
 test('list and show give the decision and its history', async () => {
   const r = deploy()
   bot.tap(await bot.card(/Waiting/), /Approve/)
@@ -358,7 +416,7 @@ test('list and show give the decision and its history', async () => {
 test('an approval that cannot be recorded runs nothing and does not leave the process hanging', async () => {
   const r = deploy()
   const card = await bot.card(/Waiting/)
-  const db = new DatabaseSync(join(ws.dir, 'state', 'relay.db'))
+  const db = new DatabaseSync(join(ws.dir, 'state', 'relay.db'), { timeout: 5000 })
   db.exec(`CREATE TRIGGER boom BEFORE UPDATE OF outcome ON requests BEGIN SELECT RAISE(ABORT, 'boom'); END`)
   db.close()
   bot.tap(card, /Approve/)

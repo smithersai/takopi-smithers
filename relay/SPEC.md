@@ -29,7 +29,7 @@ One tap decides one request, for one version. Relay enforces it at the moment th
 | Rule | How it holds |
 | --- | --- |
 | The version covers everything shown and everything pinned | SHA-256 over the title, text, file bytes, exact arguments, commit and choices. The button shows 8 characters of it and carries 16, which are compared with the stored request |
-| Content that changed after the tap is caught | `run` reads every pinned file again just before it starts the command. See [the limit](#boundaries) |
+| Content that changed after the tap is caught | `run` pins the script it starts and reads every pinned file again just before it starts it. See [the limit](#boundaries) |
 | Claude runs the call that was read | The card shows the whole call, and Claude holds that call until the answer comes |
 | One decision | A single SQLite transaction moves a request out of `pending`. Later taps are told who decided |
 | One use | A second transaction spends the approval. Two copies of a script cannot both run |
