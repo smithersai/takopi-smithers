@@ -277,14 +277,23 @@ async function init(argv: string[]): Promise<number> {
   if (!process.stdin.isTTY && !process.env.WORKROOM_RELAY_INIT_NO_TTY) throw new InputError('init asks questions, so run it in a terminal. In CI, set the WORKROOM_RELAY_ variables from the README instead.')
   const previous = savedApprovers()
   const lines = createInterface({ input: process.stdin, output: process.stderr })
+  // The iterator keeps lines that arrive early. question() drops them, so pasting both Slack tokens at once would hang.
+  const typed = lines[Symbol.asyncIterator]()
+  const ask = async (question: string): Promise<string> => {
+    lines.setPrompt(question)
+    lines.prompt()
+    const line = await typed.next()
+    if (line.done) throw new InputError('Setup stopped before it had an answer. Nothing was saved.')
+    return line.value.trim()
+  }
   const store = new Store(statePath())
   try {
     const limit = AbortSignal.timeout(10 * 60_000)
     let config
     if (values.slack) {
       err(`1. Create the app from this ready-made manifest, then choose Install to Workspace:\n   https://api.slack.com/apps?new_app=1&manifest_json=${encodeURIComponent(JSON.stringify(slackManifest))}\n`)
-      const botToken = (await lines.question('2. Paste the Bot User OAuth Token from OAuth & Permissions (xoxb-…): ')).trim()
-      const appToken = (await lines.question('3. Under Basic Information, create an app-level token with connections:write. Paste it (xapp-…): ')).trim()
+      const botToken = await ask('2. Paste the Bot User OAuth Token from OAuth & Permissions (xoxb-…): ')
+      const appToken = await ask('3. Under Basic Information, create an app-level token with connections:write. Paste it (xapp-…): ')
       if (!botToken.startsWith('xoxb-') || !appToken.startsWith('xapp-')) throw new InputError('Those tokens are not the right kind. The first starts with xoxb- and the second with xapp-.')
       const code = pairingCode()
       err(`4. In the channel for approvals, send these two messages:\n   /invite @Workroom Relay\n   relay ${code}`)
@@ -293,7 +302,7 @@ async function init(argv: string[]): Promise<number> {
       config = { slack: { botToken, appToken, channel: paired.place }, approvers: [paired.actor] }
     } else {
       err('1. In Telegram, message @BotFather, send /newbot and follow its two questions. Use a new bot, not one another program reads.')
-      const token = (await lines.question('2. Paste the token BotFather gives you: ')).trim()
+      const token = await ask('2. Paste the token BotFather gives you: ')
       if (!/^\d+:[A-Za-z0-9_-]{30,}$/.test(token)) throw new InputError('That is not a bot token. It looks like 123456789:AAE… and comes from @BotFather.')
       const telegram = new Telegram({ token, chat: '', offset: telegramOffset(store, token), ...(process.env.WORKROOM_RELAY_TELEGRAM_API ? { api: process.env.WORKROOM_RELAY_TELEGRAM_API } : {}) })
       const bot = await telegram.call('getMe', {})

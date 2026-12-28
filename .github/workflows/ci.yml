@@ -58,13 +58,17 @@ jobs:
         run: RUN_INTEGRATION=1 bun test src/integration.test.ts
 
   relay:
-    name: Workroom Relay (Node ${{ matrix.node }})
-    runs-on: ubuntu-latest
+    name: Workroom Relay (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         node: ['22.19.0', '24']
+        include:
+          - os: macos-latest
+            node: '24'
     defaults:
       run:
         working-directory: relay

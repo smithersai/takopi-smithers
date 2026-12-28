@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
 import { join } from 'node:path'
@@ -176,6 +176,37 @@ test('stopping while a connection is being opened does not wait for it', async (
   stop.abort()
   await Promise.race([running, new Promise((_, fail) => setTimeout(() => fail(new Error('still connected')), 3000).unref())])
   assert.equal(slack.sockets.length, 0)
+})
+
+test('init --slack pairs the person who posts the code, then proves the loop with a test card', async () => {
+  for (const k of Object.keys(env)) if (!/_HOME$|_API$/.test(k)) delete env[k]
+  env.WORKROOM_RELAY_INIT_NO_TTY = '1'
+  const r = start(['init', '--slack'], env, ws.dir, 'xoxb-test\nxapp-test\n')
+  live.push(r)
+  const code = await until(() => /relay (\d{8})/.exec(r.err())?.[1])
+  const manifest = JSON.parse(decodeURIComponent(/manifest_json=(\S+)/.exec(r.err())![1]!))
+  assert.equal(manifest.settings.socket_mode_enabled, true)
+  await until(() => slack.sockets.length)
+  const say = (user: string, text: string) => slack.send(slack.sockets[0]!, { envelope_id: `${user}${text}`, type: 'events_api', payload: { event: { type: 'message', user, channel: 'C1', ts: '1', text } } })
+  say('U666', 'relay 00000000')
+  say('U42', `relay ${code}`)
+  const post = await until(() => slack.posts[0])
+  assert.match(slack.text(post), /Relay test card/)
+  await until(() => slack.sockets.length === 2)
+  slack.tap(post, /Approve/)
+  assert.equal(await r.done, 0)
+  const config = JSON.parse(readFileSync(join(ws.dir, 'state', 'config.json'), 'utf8'))
+  assert.deepEqual(config, { slack: { botToken: 'xoxb-test', appToken: 'xapp-test', channel: 'C1' }, approvers: [{ id: 'slack:U42', name: 'Ada Lovelace' }] })
+})
+
+test('init stops with a reason when its input ends early', async () => {
+  for (const k of Object.keys(env)) if (!/_HOME$|_API$/.test(k)) delete env[k]
+  env.WORKROOM_RELAY_INIT_NO_TTY = '1'
+  const r = start(['init', '--slack'], env, ws.dir, 'xoxb-test\n')
+  live.push(r)
+  assert.equal(await r.done, 2)
+  assert.match(r.err(), /Setup stopped before it had an answer\. Nothing was saved\./)
+  assert.equal(existsSync(join(ws.dir, 'state', 'config.json')), false)
 })
 
 test('long text is uploaded in full before the card is posted', async () => {

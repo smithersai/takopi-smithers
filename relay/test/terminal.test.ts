@@ -49,3 +49,15 @@ test('a choice at the terminal is printed', () => box(async dir => {
   assert.equal(r.code, 0, r.screen)
   assert.match(r.screen, /\neu-west-1\r?\n/)
 }))
+
+test('both Slack tokens can be pasted at once, and each is checked', () => box(async dir => {
+  const r = await at(dir, ['init', '--slack'], /xoxb-…\)/, 'xoxb-1\rnot-a-token\r')
+  assert.equal(r.code, 2, r.screen)
+  assert.match(r.screen, /Those tokens are not the right kind/)
+}))
+
+test('Ctrl-C during init says that nothing was saved', () => box(async dir => {
+  const r = await at(dir, ['init', '--slack'], /xoxb-…\)/, '\x03')
+  assert.equal(r.code, 2, r.screen)
+  assert.match(r.screen, /Setup stopped before it had an answer\. Nothing was saved\./)
+}))
